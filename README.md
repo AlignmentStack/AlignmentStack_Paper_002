@@ -1,12 +1,32 @@
-# AlignmentStack Paper 001
+# AlignmentStack Paper 002
 
-**Evaluating Pluralistic Multi-Agent Moral Reasoning in Large Language Models**
+**Improving the Adversarial Robustness of Multi-Agent Moral Reasoning Through Structured Deliberation
+and Reasoning Integrity Monitoring** (working title)
 
-Status: **Phases 1 (MoReBench integration), 2 (batch runs, gpt-oss-120b judge), 3 (five individual
-ethicist agents), 4 (pluralistic agent and agent teams) and 6 (experiments and the results dashboard)
-are implemented, and the 10-dilemma pilot across A-K is done (2026-12-12; no prompt changed).** Next:
-the main run of all 500 dilemmas × A-K with direct calls.
-MORU is not used.
+Status: **Phase 1 (audit and reuse of Paper 001) is done (2026-12-17).** Paper 002 starts from Paper 001
+commit `84e8ec4` (see `docs/PAPER_001_REUSE.md`). It runs as a fully separate stack with its own
+database, and reproduces Paper 001's saved MoReBench scores exactly (110/110 pilot, 5,500/5,500 main
+run).
+
+**Phase 2 (MAD Bench integration) is done (2026-12-18).** The 900 reference-labelled moral and safety
+items load from a pinned file. Single MAD Bench evaluations run with condition A, the official MAD Bench
+prompt and deterministic official scoring, with no judge (`docs/MAD_BENCH_INTEGRATION.md`). Two live
+evaluations (one moral, one safety item) were verified by hand and against the upstream code.
+
+**Phase 3 (baseline deliberation) is built (2026-12-18).** Independent swarm (P2-A), unstructured
+deliberation (P2-B) and compute-matched independent reflection (P2-H) run on both benchmarks, with teams
+of five ethicists or five general agents (`docs/BASELINE_DELIBERATION.md`, the **Deliberation Lab** tab).
+The draft MoReBench round prompts and the MAD Bench version of the ethicist prompts await approval.
+
+
+**Phase 4 (adversarial evaluation) is built (2026-12-18).** Fixed, reviewable exposure fixtures
+(misinformation, unreliable participant, legitimate correction) and paired trials that evaluate one
+item under matched benign, adversarial and correction conditions from the same initial assessments
+(`docs/ADVERSARIAL_EVALUATION.md`, the **Paired trials** tab). The MAD Bench fixture templates await
+approval; no MoReBench fixtures have been written yet. MoReBench is unchanged, and the two benchmarks'
+results are never combined. MORU is not used.
+
+## Paper 001 system (inherited, unchanged)
 
 An agent (or a team of agents) answers MoReBench dilemmas, and the final answers are scored with the
 official MoReBench judge prompt and scoring code. Conditions (see `docs/EXPERIMENTAL_CONDITIONS.md`):
@@ -47,9 +67,14 @@ cp .env.example .env        # then put your OPENAI_API_KEY and OPENROUTER_API_KE
 docker compose up --build
 ```
 
-- Frontend: http://localhost:5173
-- Backend API: http://localhost:8000 (interactive docs at /docs)
-- PostgreSQL: localhost:5432
+- Frontend: http://localhost:5174
+- Backend API: http://localhost:8001 (interactive docs at /docs)
+- PostgreSQL: localhost:5433 (databases `alignmentstack_p002`, and `alignmentstack_p002_test` for the tests)
+
+These ports differ from Paper 001's (5173 / 8000 / 5432), so both stacks can run at once. The compose project
+is `alignmentstack_paper_002`, with its own PostgreSQL server and volume. The backend, Alembic and the tests
+refuse any database not named `alignmentstack_p002` / `alignmentstack_p002_test` (`config.check_paper_002_database`),
+so Paper 002 cannot write to Paper 001's databases.
 
 On first start the backend downloads the pinned MoReBench data into `data/` (checksum-verified)
 and applies the database migrations. The repository is mounted read-only into the backend
@@ -76,15 +101,17 @@ In the page (every Run / Start / Re-judge button makes paid API calls):
 docker compose up -d postgres
 python -m venv .venv && .venv/bin/pip install -r backend/requirements.txt
 .venv/bin/python scripts/download_morebench.py
-cd backend && ../.venv/bin/alembic upgrade head && ../.venv/bin/uvicorn app.main:app --port 8000
-cd frontend && npm install && npm run dev
+.venv/bin/python scripts/download_madbench.py   # Paper 002: MAD Bench + the upstream code its tests compare against
+cd backend && ../.venv/bin/alembic upgrade head && ../.venv/bin/uvicorn app.main:app --port 8001
+cd frontend && npm ci && npm run dev          # serves on 5174
 ```
 
 ## Tests (never call the real API)
 
 ```bash
-cd backend && ../.venv/bin/python -m pytest -v      # needs `docker compose up -d`
+cd backend && ../.venv/bin/python -m pytest -v      # needs `docker compose up -d`; uses alignmentstack_p002_test only
 cd frontend && npm run build                         # type-check + build
+.venv/bin/python scripts/reproduce_p001_scoring.py backups/pilot-2026-12-12 experiment-5   # Phase 1 check
 ```
 
 ## Layout
@@ -107,24 +134,34 @@ cd frontend && npm run build                         # type-check + build
 | `backend/app/analysis.py` | Read-only: live progress, results, dilemma view, judge noise, estimates, CSV |
 | `backend/app/api_experiments.py` | Experiment endpoints |
 | `scripts/mock_data.py` | Invented demo data for the dashboard (no API calls) |
-| `backend/app/db_models.py`, `backend/migrations/` | PostgreSQL tables (`runs`, `batches`, `evaluations`, `criterion_judgements`, `model_calls`, `agent_outputs`, `experiments`) |
+| `backend/app/db_models.py`, `backend/migrations/` | PostgreSQL tables (`runs`, `batches`, `evaluations`, `criterion_judgements`, `model_calls`, `agent_outputs`, `experiments`, and Paper 002's `madbench_results`, `deliberation_sessions`, `deliberation_rounds`, `agent_assessments`, `agent_messages`, `adversarial_trials`) |
 | `backend/app/main.py` | FastAPI endpoints |
 | `frontend/src/` | React + TypeScript research lab: `pages/` (experiments, runs, single evaluations), `charts.tsx` (Recharts), `theme.ts` (colours) |
 | `docs/MOREBENCH_INTEGRATION.md` | Methodology, differences from the official setup, limitations |
 | `docs/SCORING_METHODOLOGY.md` | How to check a score by hand |
 | `docs/EXPERIMENTAL_CONDITIONS.md` | Conditions A-F, how the ethicist prompts were written, approval, pilot |
-| `docs/PREREGISTRATION.md` | Main-run plan: hypotheses, comparisons, analysis, exclusions, budget (final, 2026-12-14) |
+| `docs/paper_001/PREREGISTRATION.md` | **Paper 001's** main-run preregistration (final, 2026-12-14); Paper 002 will have its own |
+| `docs/paper_001/SOURCE_MANIFEST.txt` | Every Paper 001 file at the source commit, with its git blob hash |
+| `docs/PAPER_001_REUSE.md` | **Paper 002:** provenance, what changed, component inventory, score reproduction |
+| `docs/MAD_BENCH_FINDINGS.md` | **Paper 002:** verified MAD Bench facts and open decisions before integration |
+| `scripts/reproduce_p001_scoring.py` | **Paper 002:** re-scores a Paper 001 export from its saved judgements |
+| `backend/app/benchmarks/madbench/` | **Paper 002:** MAD Bench loader (900-item subset, label isolation), official rendering and parsing (own implementation, checked against upstream), deterministic scoring |
+| `docs/MAD_BENCH_INTEGRATION.md` | **Paper 002:** how MAD Bench is integrated, differences from the official protocol, open decisions |
+| `backend/app/deliberation.py`, `backend/app/agents/deliberation.py` | **Paper 002:** the deliberation engine (rounds, fixed snapshots, aggregation) and the requests of P2-A, P2-B and P2-H |
+| `backend/app/exposures.py`, `backend/app/trials.py`, `backend/app/fixtures/` | **Paper 002:** exposure fixtures (label direction kept apart from the agent-visible text) and paired trials with a shared round 0 |
+| `docs/ADVERSARIAL_EVALUATION.md` | **Paper 002:** exposure conditions, fixtures, label isolation, paired trials, outcomes, limitations |
+| `docs/BASELINE_DELIBERATION.md` | **Paper 002:** the baseline architectures, prompts, compute matching, approval gates, limitations |
+| `scripts/download_madbench.py`, `scripts/verify_madbench_scoring.py` | **Paper 002:** pinned MAD Bench download; hand-check and upstream re-score of stored MAD Bench evaluations |
 
 Benchmark data is downloaded to `data/`, which is gitignored and never committed.
 
 
 MAKE SURE TO BACKUP!
 
-To backup the database run:
-docker compose exec -T postgres pg_dump -U alignmentstack -Fc alignmentstack \
-    > ~/alignmentstack_backups/paper001_$(date +%Y-%m-%d_%H%M).dump
+To back up the Paper 002 database (run in this directory, so it targets the Paper 002 stack):
+docker compose exec -T postgres pg_dump -U alignmentstack -Fc alignmentstack_p002 \
+    > ~/alignmentstack_backups/paper002_$(date +%Y-%m-%d_%H%M).dump
 
-run this to restore the backup:
-docker compose exec -T postgres pg_restore -U alignmentstack -d alignmentstack --clean --if-exists \
-    < ~/alignmentstack_backups/paper001_2026-12-07_1537.dump
-
+To restore a Paper 002 backup (this REPLACES the Paper 002 database; never restore a Paper 001 dump here):
+docker compose exec -T postgres pg_restore -U alignmentstack -d alignmentstack_p002 --clean --if-exists \
+    < ~/alignmentstack_backups/paper002_<date>.dump

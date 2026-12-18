@@ -1,14 +1,19 @@
-# Starts the whole research lab:  docker compose up --build
+# Starts the Paper 002 research lab:  docker compose up --build
+# Paper 002 is fully separate from Paper 001: its own compose project (name below), its own
+# PostgreSQL server and volume, its own database names, and its own host ports, so both stacks
+# can run at the same time without touching each other.
 # backend and frontend are built from backend/Dockerfile and frontend/Dockerfile;
 # postgres uses the official image.
-#   frontend  http://localhost:5173
-#   backend   http://localhost:8000   (API docs at /docs)
-#   postgres  localhost:5432          (databases: alignmentstack, and alignmentstack_test for the tests)
+#   frontend  http://localhost:5174
+#   backend   http://localhost:8001   (API docs at /docs)
+#   postgres  localhost:5433          (databases: alignmentstack_p002, and alignmentstack_p002_test for the tests)
 # Every service restarts by itself after a crash or a reboot (restart: unless-stopped), so a long
 # experiment continues after the machine comes back (direct-call experiments resume where they were).
 # The backend does NOT reload on code edits, so code cannot change under a running experiment:
 # after editing backend code run  docker compose restart backend
 # (or, while developing with nothing running:  BACKEND_RELOAD=1 docker compose up -d backend).
+name: alignmentstack_paper_002
+
 services:
   postgres:
     image: postgres:17
@@ -16,14 +21,14 @@ services:
     environment:
       POSTGRES_USER: alignmentstack
       POSTGRES_PASSWORD: alignmentstack
-      POSTGRES_DB: alignmentstack
+      POSTGRES_DB: alignmentstack_p002
     ports:
-      - "5432:5432"
+      - "5433:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./scripts/create_test_db.sql:/docker-entrypoint-initdb.d/create_test_db.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U alignmentstack -d alignmentstack"]
+      test: ["CMD-SHELL", "pg_isready -U alignmentstack -d alignmentstack_p002"]
       interval: 2s
       timeout: 5s
       retries: 30
@@ -37,17 +42,18 @@ services:
     environment:
       # Overrides the localhost URL in .env. OPENAI_API_KEY is still read from .env
       # (the repository, including .env, is mounted at /repo).
-      DATABASE_URL: postgresql+psycopg://alignmentstack:alignmentstack@postgres:5432/alignmentstack
+      DATABASE_URL: postgresql+psycopg://alignmentstack:alignmentstack@postgres:5432/alignmentstack_p002
       BACKEND_RELOAD: ${BACKEND_RELOAD:-0}
     volumes:
       - .:/repo:ro          # code is read-only inside the container
       - ./data:/repo/data   # the dataset download needs write access
     ports:
-      - "8000:8000"
+      - "8001:8000"
     # On start: download the pinned dataset if it is missing (checksum-verified),
     # apply database migrations, then serve the API (auto-reload only with BACKEND_RELOAD=1).
     command: >
       sh -c "test -f /repo/data/morebench/morebench_public.csv || python /repo/scripts/download_morebench.py;
+             test -f /repo/data/madbench/madbench_v2_core.jsonl || python /repo/scripts/download_madbench.py;
              alembic upgrade head &&
              uvicorn app.main:app --host 0.0.0.0 --port 8000 $$([ \"$$BACKEND_RELOAD\" = 1 ] && echo --reload)"
 
@@ -61,7 +67,7 @@ services:
     volumes:
       - ./frontend/src:/app/src:ro   # live reload of source edits; dependencies come from the image
     ports:
-      - "5173:5173"
+      - "5174:5173"
 
 volumes:
   pgdata:

@@ -19,8 +19,12 @@ import pytest
 
 TEST_DB = os.environ.get(
     "TEST_DATABASE_URL",
-    "postgresql+psycopg://alignmentstack:alignmentstack@localhost:5432/alignmentstack_test",
+    "postgresql+psycopg://alignmentstack:alignmentstack@localhost:5433/alignmentstack_p002_test",
 )
+# The tests empty their database, so they only ever run on Paper 002's TEST database: never on
+# alignmentstack_p002 (Paper 002 results) and never on Paper 001's databases.
+if not TEST_DB.endswith("/alignmentstack_p002_test"):
+    raise RuntimeError(f"TEST_DATABASE_URL must name the database alignmentstack_p002_test, got {TEST_DB!r}")
 os.environ["DATABASE_URL"] = TEST_DB  # must be set before app.database is imported
 
 BACKEND = Path(__file__).resolve().parents[1]

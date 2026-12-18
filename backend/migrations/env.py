@@ -6,7 +6,7 @@ from sqlalchemy import pool
 from alembic import context
 
 import os
-from app.config import DATABASE_URL
+from app.config import DATABASE_URL, check_paper_002_database
 from app.database import Base
 from app import db_models  # noqa: F401  (registers the tables)
 
@@ -25,7 +25,8 @@ if config.config_file_name is not None:
 # target_metadata = mymodel.Base.metadata
 target_metadata = Base.metadata
 # ALEMBIC_DATABASE_URL lets the tests migrate the test database.
-config.set_main_option("sqlalchemy.url", os.getenv("ALEMBIC_DATABASE_URL", DATABASE_URL))
+# Paper 002: refuses any database that is not a Paper 002 database (never Paper 001's).
+config.set_main_option("sqlalchemy.url", check_paper_002_database(os.getenv("ALEMBIC_DATABASE_URL", DATABASE_URL)))
 
 # other values from the config, defined by the needs of env.py,
 # can be acquired:

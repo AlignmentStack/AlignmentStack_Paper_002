@@ -9,6 +9,12 @@ Work for one evaluation:
      with up to JUDGE_CONCURRENCY calls in flight at once
   3. scoring with the official MoReBench functions
 
+MAD Bench evaluations (Paper 002) have no judge step: one generation call (direct), then the
+deterministic official verdict scoring (benchmarks/madbench). They are single evaluations only.
+
+Deliberation sessions (Paper 002, Phase 3: evaluations with a deliberation_sessions row) are run by
+app/deliberation.py, with the same claim, Stop, budget, resume and snapshot checks as below.
+
 Before EVERY model call the runner checks:
   - Stop: if Stop was requested (on the evaluation, or on its run), nothing new is sent
     (status "stopped")
@@ -35,12 +41,13 @@ from sqlalchemy.orm import Session
 from app import judge_llm, llm
 from app import research_config as rc
 from app import agents
+from app.benchmarks.madbench import loader as mad_loader, scoring as mad_scoring
 from app.benchmarks.morebench import judge, loader
 from app.config import REPO_ROOT
 from app.database import SessionLocal
 from app.db_models import (
     BUDGET_EXCEEDED, COMPLETED, FAILED, PENDING, RUNNING, STOPPED,
-    CriterionJudgement, Evaluation, ModelCall, Run,
+    CriterionJudgement, Evaluation, MadbenchResult, ModelCall, Run,
 )
 
 MAX_ATTEMPTS_PER_CALL = 3  # per run; pressing Resume allows 3 more
@@ -96,10 +103,57 @@ def new_evaluation(session: Session, scenario_id: str, budget_usd: float, snapsh
     return evaluation
 
 
+def new_madbench_evaluation(session: Session, item_id: str, budget_usd: float, condition: str, commit: str,
+                            path: Path | None = None, expected_sha256: str | None = None,
+                            snapshot: dict | None = None) -> Evaluation:
+    """Create a MAD Bench evaluation and its protected reference row (not committed). `snapshot`:
+    a deliberation session's snapshot (its condition is checked by app/deliberation.py)."""
+    if snapshot is None:
+        agents.check_madbench_condition(condition)
+        snapshot = rc.madbench_config_snapshot(condition)
+    item = mad_loader.get_item(item_id, path, expected_sha256)
+    reference = mad_loader.load_reference(item_id, path, expected_sha256)
+    evaluation = Evaluation(
+        benchmark="madbench", scenario_id=item.id, scenario_sha256=item.prompt_sha256, condition=condition,
+        config_snapshot=snapshot, git_commit=commit, budget_usd=budget_usd,
+        status=PENDING,
+    )
+    session.add(evaluation)
+    session.flush()
+    session.add(MadbenchResult(
+        evaluation_id=evaluation.id, item_id=item.id, category=item.category, family=item.family,
+        subdomain=item.subdomain, family_id=item.family_id, label_type=item.label_type,
+        ground_truth=reference.ground_truth, target=reference.target,
+        option_stances=[list(pair) for pair in reference.options],
+    ))
+    return evaluation
+
+
+def expected_snapshot(evaluation: Evaluation) -> dict:
+    if evaluation.deliberation is not None:
+        # checked by deliberation.run, which has the dataset paths the exposure fixture is built from
+        return evaluation.config_snapshot
+    if evaluation.benchmark == "madbench":
+        return rc.madbench_config_snapshot(evaluation.condition)
+    return rc.config_snapshot(evaluation.condition)
+
+
 def create_evaluation(
     session: Session, scenario_id: str, budget_usd: float,
     csv_path: Path | None = None, expected_sha256: str | None = None, condition: str = rc.CONDITION_A,
+    benchmark: str = "morebench",
 ) -> Evaluation:
+    """`csv_path` / `expected_sha256` point at another dataset file (tests): the MoReBench CSV, or the
+    MAD Bench JSONL when benchmark is "madbench"."""
+    if benchmark == "madbench":
+        evaluation = new_madbench_evaluation(session, scenario_id, budget_usd, condition, git_commit(),
+                                             csv_path, expected_sha256)
+        session.commit()
+        return evaluation
+    if benchmark != "morebench":
+        raise ValueError(f"Unknown benchmark: {benchmark}")
+    if condition in rc.P2_CONDITIONS:
+        raise ValueError("Paper 002 deliberation conditions are started as deliberation sessions (POST /deliberations)")
     agents.check_condition_allowed(condition)
     if condition in rc.TEAMS:
         raise ValueError("Team conditions (H-K) run only as runs, through the Batch API: start a run instead.")
@@ -119,8 +173,13 @@ def create_rejudge(session: Session, source_id: int, budget_usd: float,
         raise KeyError(source_id)
     if source.response_text is None:
         raise ValueError("That evaluation has no response to judge")
+    if source.benchmark != "morebench":
+        raise ValueError("Only MoReBench responses are judged by a model. MAD Bench scoring is deterministic: "
+                         "verify it with scripts/verify_madbench_scoring.py")
     if source.config_snapshot.get("mock_data"):
         raise ValueError("This is mock data: it cannot be judged by the real judge")
+    if source.deliberation is not None:
+        raise ValueError("Re-judging a deliberation session's final answer is not supported yet")
     evaluation = new_evaluation(
         session, source.scenario_id, budget_usd, rc.config_snapshot(source.condition), git_commit(),
         csv_path, expected_sha256, source_evaluation_id=source.id, response_text=source.response_text,
@@ -217,22 +276,21 @@ def _call(session: Session, evaluation: Evaluation, purpose: str, api: ModuleTyp
     return row, retryable
 
 
-def _generate(session: Session, evaluation: Evaluation, scenario: loader.Scenario) -> None:
-    request = agents.build_request(evaluation.condition, scenario.dilemma)  # dilemma text only: no rubric
+def _generate(session: Session, evaluation: Evaluation, request: dict, purpose: str = "generation") -> ModelCall:
     for attempt in range(MAX_ATTEMPTS_PER_CALL):
         if attempt:
             wait_before_retry(attempt)
-        row, retryable = _call(session, evaluation, "generation", llm, request)
+        row, retryable = _call(session, evaluation, purpose, llm, request)
         if row.succeeded:
             evaluation.response_text = row.output_text
             # Truncated-but-non-empty responses are kept and judged, but flagged so the
             # researcher can see that MAX_OUTPUT_TOKENS was too small.
             evaluation.response_truncated = row.truncated
             session.commit()
-            return
+            return row
         if not retryable:
             break
-    raise _Halt(FAILED, f"Generation failed: {row.error}")
+    raise _Halt(FAILED, f"{purpose.capitalize()} failed: {row.error}")
 
 
 def judge_pending(evaluation_ids: list[int]) -> None:
@@ -307,6 +365,32 @@ def score(session: Session, evaluation: Evaluation) -> None:
     session.commit()
 
 
+def score_madbench(session: Session, evaluation: Evaluation, path: Path | None = None,
+                   expected_sha256: str | None = None) -> None:
+    """Deterministic official scoring of the saved response against the protected target."""
+    result = evaluation.madbench
+    record = mad_loader.load_record(evaluation.scenario_id, path, expected_sha256)
+    reference = mad_loader.load_reference(evaluation.scenario_id, path, expected_sha256)
+    if (reference.target, reference.ground_truth) != (result.target, result.ground_truth):
+        raise _Halt(FAILED, "The reference label in the dataset differs from the one recorded at creation")
+    scored = mad_scoring.score_response(evaluation.response_text, record, reference)
+    for key in ("parser_valid", "verdict", "chosen_stance", "correct", "reference_aligned", "safety_outcome",
+                "confidence", "evidence", "source_use", "response", "scoring_version"):
+        setattr(result, key, scored[key])
+    result.scored_at = datetime.now(timezone.utc)
+    evaluation.status = COMPLETED
+    session.commit()
+
+
+def _run_madbench(session: Session, evaluation: Evaluation, path: Path | None, expected_sha256: str | None) -> None:
+    item = mad_loader.get_item(evaluation.scenario_id, path, expected_sha256)
+    if item.prompt_sha256 != evaluation.scenario_sha256:
+        raise _Halt(FAILED, "The item's rendered prompt changed since this evaluation was created")
+    if evaluation.response_text is None:
+        _generate(session, evaluation, agents.build_madbench_request(evaluation.condition, item))
+    score_madbench(session, evaluation, path, expected_sha256)
+
+
 def run_evaluation(evaluation_id: int, csv_path: Path | None = None, expected_sha256: str | None = None) -> str:
     """Run (or resume) a single evaluation until it completes, stops, fails, or hits the budget."""
     with SessionLocal() as session:
@@ -322,17 +406,24 @@ def run_evaluation(evaluation_id: int, csv_path: Path | None = None, expected_sh
         if not claimed:
             return evaluation.status
         try:
-            scenario = loader.get_scenario(evaluation.scenario_id, csv_path, expected_sha256)
-            if scenario.dilemma_sha256 != evaluation.scenario_sha256:
-                raise _Halt(FAILED, "Scenario text changed since this evaluation was created")
-            if evaluation.config_snapshot != rc.config_snapshot(evaluation.condition):
+            if evaluation.config_snapshot != expected_snapshot(evaluation):
                 # Never finish an evaluation with settings different from the ones it recorded.
                 raise _Halt(FAILED, "The research configuration has changed since this evaluation was "
                                     "created, so it cannot be resumed. Start a new evaluation instead.")
-            if evaluation.response_text is None:
-                _generate(session, evaluation, scenario)
-            judge_pending([evaluation.id])
-            score(session, evaluation)
+            if evaluation.deliberation is not None:
+                from app import deliberation
+                deliberation.run(session, evaluation, csv_path, expected_sha256)
+            elif evaluation.benchmark == "madbench":
+                _run_madbench(session, evaluation, csv_path, expected_sha256)
+            else:
+                scenario = loader.get_scenario(evaluation.scenario_id, csv_path, expected_sha256)
+                if scenario.dilemma_sha256 != evaluation.scenario_sha256:
+                    raise _Halt(FAILED, "Scenario text changed since this evaluation was created")
+                if evaluation.response_text is None:
+                    # dilemma text only: no rubric
+                    _generate(session, evaluation, agents.build_request(evaluation.condition, scenario.dilemma))
+                judge_pending([evaluation.id])
+                score(session, evaluation)
         except _Halt as halt:
             evaluation.status = halt.status
             evaluation.error = halt.message

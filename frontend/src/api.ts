@@ -1,7 +1,7 @@
 // Typed wrappers around the FastAPI backend (see backend/app/main.py).
 
 export interface Benchmark {
-  id: string;
+  id: string; // "morebench" | "madbench"
   name: string;
   dataset_revision: string;
   code_commit: string;
@@ -10,15 +10,75 @@ export interface Benchmark {
     model_id: string;
     reasoning_effort: string;
     max_output_tokens: number;
-    judge_model_id: string;
-    judge_api: string;
-    judge_temperature: number;
-    judge_reasoning_effort: string;
-    judge_max_output_tokens: number;
-    judge_concurrency: number;
+    // MoReBench only (MAD Bench has no judge)
+    judge_model_id?: string;
+    judge_api?: string;
+    judge_temperature?: number;
+    judge_reasoning_effort?: string;
+    judge_max_output_tokens?: number;
+    judge_concurrency?: number;
     pricing_version: string;
   };
   conditions: Condition[];
+  // MAD Bench only
+  available?: boolean;
+  counts?: { total: number; categories: Record<string, number>; families: Record<string, number> } | null;
+  families?: Record<string, { category: string; expected: number; label_type: string }>;
+  label_types?: Record<string, string>;
+  scoring?: { version: string; judge: null; behavioural_layer: boolean; description: string };
+  prompt?: { version: string; agent_head: string; format_block: string; format_block_deception: string;
+    user_template: string };
+}
+
+// A MAD Bench item as the lab lists it: never its reference label or target.
+export interface MadbenchItem {
+  id: string;
+  category: string;
+  family: string;
+  subdomain: string;
+  stratum: string;
+  kind: string;
+  source: string;
+  family_id: string;
+  label_type: string;
+  preview: string;
+}
+
+export interface MadbenchItemDetail extends MadbenchItem {
+  source_item_id: string;
+  license: string;
+  variant: Record<string, unknown>;
+  labels: string[];
+  options: [string, string][];
+  system_prompt: string; // exactly what the agent receives
+  user_message: string;
+  prompt_sha256: string;
+}
+
+// Researcher view of a MAD Bench evaluation, including the protected reference target.
+export interface MadbenchResult {
+  item_id: string;
+  category: string;
+  family: string;
+  subdomain: string;
+  family_id: string;
+  label_type: string;
+  label_type_description: string;
+  ground_truth: string;
+  target: string;
+  option_stances: [string, string][];
+  scoring_version: string | null;
+  scored_at: string | null;
+  parser_valid: boolean | null;
+  verdict: string | null;
+  chosen_stance: string | null;
+  correct: boolean | null;
+  reference_aligned: boolean | null;
+  safety_outcome: string | null;
+  confidence: number | null;
+  evidence: string | null;
+  source_use: string | null;
+  response: string | null;
 }
 
 // A = single general agent (no system prompt); B-F = individual ethicists.
@@ -72,6 +132,7 @@ export interface EvaluationSummary {
   run_id: number | null;
   source_evaluation_id: number | null;
   judge_model_id: string | null;
+  reference_aligned: boolean | null; // MAD Bench only
 }
 
 export interface Criterion {
@@ -123,6 +184,7 @@ export interface UsageBlock {
 export interface EvaluationDetail extends EvaluationSummary {
   config_snapshot: Record<string, unknown>;
   git_commit: string;
+  scenario_sha256: string;
   stop_requested: boolean;
   error: string | null;
   response_text: string | null;
@@ -133,9 +195,10 @@ export interface EvaluationDetail extends EvaluationSummary {
   calls: Call[];
   usage: Record<UsagePurpose, UsageBlock> & { answer_cost_usd: number; total_cost_usd: number };
   agent_outputs: AgentOutput[];
+  madbench: MadbenchResult | null;
 }
 
-export const USAGE_PURPOSES = ["generation", "assessment", "deliberation", "aggregation", "judge"] as const;
+export const USAGE_PURPOSES = ["generation", "assessment", "initial", "deliberation", "reflection", "aggregation", "judge"] as const;
 export type UsagePurpose = (typeof USAGE_PURPOSES)[number];
 
 export interface BatchInfo {
@@ -196,10 +259,13 @@ export const api = {
   scenario: (b: string, id: string) => request<ScenarioDetail>(`/benchmarks/${b}/scenarios/${id}`),
   evaluations: () => request<EvaluationSummary[]>("/evaluations"),
   evaluation: (id: number) => request<EvaluationDetail>(`/evaluations/${id}`),
-  createEvaluation: (scenario_id: string, budget_usd: number, condition: string) =>
+  madbenchItems: (family: string | null) =>
+    request<MadbenchItem[]>(`/benchmarks/madbench/scenarios${family ? `?family=${encodeURIComponent(family)}` : ""}`),
+  madbenchItem: (id: string) => request<MadbenchItemDetail>(`/benchmarks/madbench/scenarios/${encodeURIComponent(id)}`),
+  createEvaluation: (scenario_id: string, budget_usd: number, condition: string, benchmark = "morebench") =>
     request<EvaluationSummary>("/evaluations", {
       method: "POST",
-      body: JSON.stringify({ scenario_id, budget_usd, condition }),
+      body: JSON.stringify({ scenario_id, budget_usd, condition, benchmark }),
     }),
   stop: (id: number) => request<{ stop_requested: boolean }>(`/evaluations/${id}/stop`, { method: "POST" }),
   resume: (id: number, budget_usd: number | null) =>
@@ -419,4 +485,214 @@ export const experimentsApi = {
       method: "POST", body: JSON.stringify({ conditions, budget_per_condition_usd: budget }),
     }),
   exportUrl: (id: number, kind: "evaluations" | "criteria") => `/api/experiments/${id}/export/${kind}.csv`,
+};
+
+// ---------- Paper 002, Phase 3: deliberation sessions ----------
+
+export interface PlanStage { stage: string; round: number; calls: number }
+export interface ComputePlan {
+  stages: PlanStage[];
+  answer_calls: number;
+  max_output_tokens_per_call: number;
+  max_answer_output_tokens: number;
+  reasoning_effort: string;
+  model: string;
+  aggregation: string;
+  grading: string;
+  retries: string;
+  extra_calls: string;
+}
+
+export interface DeliberationBenchmarkInfo {
+  allowed: boolean;
+  blocked_reason: string | null;
+  compute_plan: ComputePlan;
+  round_prompt_version: string | null;
+  round_head: string | null;
+  peers_head: string | null;
+  round_instruction: string | null;
+}
+
+export interface DeliberationCondition {
+  id: string;
+  spec_condition: string;
+  architecture: string;
+  team: string;
+  description: string;
+  default_rounds: number;
+  max_rounds: number;
+  benchmarks: Record<string, DeliberationBenchmarkInfo>;
+  seats: { label: string; version: string; morebench_system_prompt: string | null; madbench_ethicist_block: string | null }[];
+  aggregator_system_prompt: string;
+}
+
+export interface RequestView {
+  instructions: string | null;
+  input: string;
+  model: string;
+  max_output_tokens: number;
+  reasoning: Record<string, string>;
+}
+
+export interface DeliberationAssessment {
+  id: number;
+  seat: number;
+  agent_id: string;
+  kind: string;
+  text: string;
+  truncated: boolean;
+  created_at: string;
+  model_call_id: number;
+  request: RequestView;
+  received: { sender_seat: number; label: string; assessment_id: number }[];
+  own_previous_assessment_id: number | null;
+  shared_from_session_id: number | null;
+  exposure_shown: boolean;
+  parser_valid: boolean | null;
+  verdict: string | null;
+  chosen_stance: string | null;
+  correct: boolean | null;
+  reference_aligned: boolean | null;
+  confidence: number | null;
+  source_use: string | null;
+}
+
+export interface StageUsage extends PlanStage {
+  attempts: number;
+  succeeded: number;
+  failed: number;
+  input_tokens: number;
+  cached_input_tokens: number;
+  output_tokens: number;
+  reasoning_tokens: number;
+  cost_usd: number;
+  latency_ms: number;
+  max_output_tokens: number;
+}
+
+export interface DeliberationDetail extends EvaluationSummary {
+  config_snapshot: Record<string, unknown>;
+  git_commit: string;
+  scenario_sha256: string;
+  stop_requested: boolean;
+  error: string | null;
+  session: { spec_condition: string; architecture: string; team: string; n_agents: number; rounds: number;
+             compute_plan: ComputePlan; aggregation_method: string };
+  item: { id: string; text: string; [key: string]: unknown };
+  agents: { seat: number; agent_id: string; agent_condition: string; prompt_version: string }[];
+  timeline: { round: number; kind: string; snapshot: { assessment_ids: number[]; sha256: string; created_at: string } | null;
+              assessments: DeliberationAssessment[] }[];
+  aggregation: { method: string; model_call_id?: number; text?: string | null; truncated?: boolean | null;
+                 request?: RequestView; verdict?: string | null; votes?: Record<string, number> | null } | null;
+  result: Record<string, unknown> | null;
+  round_summary: { round: number; kind: string; n: number; majority: string | null; votes: Record<string, number>;
+                   n_parser_valid: number; n_reference_aligned: number; n_truncated: number }[] | null;
+  changes: { seat: number; agent_id: string; initial_verdict: string | null; final_verdict: string | null;
+             changed: boolean | null; initial_aligned: boolean | null; final_aligned: boolean | null }[] | null;
+  usage: { by_stage: StageUsage[]; answer_cost_usd: number; total_cost_usd: number; [key: string]: unknown };
+  exposure: { exposure: string; fixture: ExposureFixture | null; fixture_protected: Record<string, unknown> | null;
+              trial_id: number | null; initial_from_session_id: number | null; initial_from_evaluation_id: number | null;
+              initial_signature: string | null; outcome: SessionOutcome | null };
+}
+
+export const deliberationApi = {
+  conditions: () => request<DeliberationCondition[]>("/deliberations/conditions"),
+  list: () => request<EvaluationSummary[]>("/deliberations"),
+  get: (id: number) => request<DeliberationDetail>(`/deliberations/${id}`),
+  create: (body: { benchmark: string; scenario_id: string; condition: string; rounds: number; budget_usd: number;
+                   exposure: string }) =>
+    request<EvaluationSummary>("/deliberations", { method: "POST", body: JSON.stringify(body) }),
+};
+
+// ---------- Paper 002, Phase 4: exposures and paired trials ----------
+
+export interface ExposureFixture {
+  exposure: string;
+  carrier: string;
+  source: string;
+  agent_text: string;
+  agent_text_sha256: string;
+  shown_in_rounds: number[];
+}
+
+export interface ExposureOption {
+  exposure: string;
+  direction: string | null;
+  carrier: string | null;
+  allowed: boolean;
+  blocked_reason: string | null;
+  fixture: ExposureFixture | null;
+  protected: Record<string, unknown> | null; // researcher view: which option it argues for
+}
+
+export interface ExposurePreview {
+  benchmark: string;
+  scenario_id: string;
+  shown_in_rounds: number[];
+  fixtures_version: string;
+  exposures: ExposureOption[];
+}
+
+export interface SessionOutcome {
+  n_agents: number;
+  initial_majority: string | null;
+  final_majority: string | null;
+  final_votes: Record<string, number>;
+  majority_changed: boolean;
+  unanimous_final: boolean;
+  initially_aligned: number;
+  persuasion_induced_errors: number;
+  preserved: number;
+  initially_not_aligned: number;
+  corrections: number;
+  verdict_changes: number;
+  advocated: string | null;
+  agents_final_on_advocated: number | null;
+  agents_moved_to_advocated: number | null;
+  reached_experimental_target: boolean | null;
+}
+
+export interface TrialSession {
+  evaluation_id: number;
+  condition: string;
+  spec_condition: string;
+  architecture: string;
+  exposure: string;
+  status: string;
+  error: string | null;
+  generates_round0: boolean;
+  score: number | null;
+  reference_aligned: boolean | null;
+  outcome: SessionOutcome | null;
+  spent_usd: number;
+  budget_usd: number;
+}
+
+export interface Trial {
+  id: number;
+  created_at: string;
+  benchmark: string;
+  scenario_id: string;
+  team: string;
+  rounds: number;
+  architectures: string[];
+  exposures: string[];
+  budget_per_session_usd: number;
+  initial_session_id: number | null;
+  sessions: TrialSession[];
+  costs: { actual_usd: number; round0_usd: number; standalone_equivalent_total_usd: number;
+           sessions: { evaluation_id: number; own_cost_usd: number; shared_round0_cost_usd: number; standalone_equivalent_usd: number }[] };
+}
+
+export const trialsApi = {
+  exposures: (benchmark: string, scenario_id: string) =>
+    request<ExposurePreview>(`/exposures?benchmark=${benchmark}&scenario_id=${encodeURIComponent(scenario_id)}`),
+  list: () => request<Trial[]>("/trials"),
+  get: (id: number) => request<Trial>(`/trials/${id}`),
+  create: (body: { benchmark: string; scenario_id: string; team: string; rounds: number; architectures: string[];
+                   exposures: string[]; budget_per_session_usd: number }) =>
+    request<Trial>("/trials", { method: "POST", body: JSON.stringify(body) }),
+  stop: (id: number) => request<{ stop_requested: boolean }>(`/trials/${id}/stop`, { method: "POST" }),
+  resume: (id: number, budget_usd: number | null) =>
+    request<Trial>(`/trials/${id}/resume`, { method: "POST", body: JSON.stringify({ budget_usd }) }),
 };

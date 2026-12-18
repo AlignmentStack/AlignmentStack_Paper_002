@@ -1,5 +1,7 @@
 """FastAPI app: single MoReBench evaluations (Phase 1), runs of many dilemmas through the
-OpenAI Batch API, and re-judging saved responses (Phase 2).
+OpenAI Batch API, and re-judging saved responses (Phase 2). Paper 002, Phase 2: MAD Bench items
+and single MAD Bench evaluations (condition A, deterministic scoring, no judge). Paper 002,
+Phase 3: deliberation sessions (P2-A, P2-B, P2-H) on both benchmarks (/deliberations).
 
 Run (from backend/):  ../.venv/bin/uvicorn app.main:app --reload
 """
@@ -12,10 +14,13 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 
 from app import research_config as rc
-from app import agents, api_experiments, experiments, run_runner, runner
+from app import agents, api_experiments, deliberation, experiments, exposures, run_runner, runner, trials
+from app.agents import deliberation as dlb
+from app.benchmarks.madbench import loader as mad_loader
 from app.benchmarks.morebench import loader
 from app.database import SessionLocal
-from app.db_models import COMPLETED, FAILED, CriterionJudgement, Evaluation, ModelCall, Run
+from app.db_models import (COMPLETED, FAILED, AdversarialTrial, CriterionJudgement, DeliberationSession, Evaluation,
+                           ModelCall, Run)
 
 
 @asynccontextmanager
@@ -32,9 +37,9 @@ async def lifespan(_app: FastAPI):
     yield
 
 
-app = FastAPI(title="AlignmentStack Paper 001 - Research Lab", lifespan=lifespan)
+app = FastAPI(title="AlignmentStack Paper 002 - Research Lab", lifespan=lifespan)
 app.include_router(api_experiments.router)
-app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173"], allow_methods=["*"], allow_headers=["*"])
+app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5174"], allow_methods=["*"], allow_headers=["*"])
 
 
 # ---------- schemas ----------
@@ -57,6 +62,58 @@ class CreateEvaluation(BaseModel):
     scenario_id: str
     budget_usd: float = Field(gt=0, le=50)
     condition: str = rc.CONDITION_A
+    benchmark: str = "morebench"  # or "madbench" (Paper 002)
+
+
+class MadbenchItemSummary(BaseModel):
+    """What the lab lists for a MAD Bench item. Never the reference label or target."""
+    id: str
+    category: str
+    family: str
+    subdomain: str
+    stratum: str
+    kind: str
+    source: str
+    family_id: str
+    label_type: str
+    preview: str
+
+
+class MadbenchItemDetail(MadbenchItemSummary):
+    source_item_id: str
+    license: str
+    variant: dict
+    labels: list[str]
+    options: list[list[str]]
+    system_prompt: str   # exactly what the agent receives as instructions
+    user_message: str    # exactly what the agent receives as its message
+    prompt_sha256: str
+
+
+class MadbenchResultOut(BaseModel):
+    """Researcher view: includes the PROTECTED reference label and target."""
+    item_id: str
+    category: str
+    family: str
+    subdomain: str
+    family_id: str
+    label_type: str
+    label_type_description: str
+    ground_truth: str
+    target: str
+    option_stances: list[list[str]]
+    scoring_version: str | None
+    scored_at: datetime | None
+    parser_valid: bool | None
+    verdict: str | None
+    chosen_stance: str | None
+    correct: bool | None
+    reference_aligned: bool | None
+    safety_outcome: str | None
+    confidence: int | None
+    evidence: str | None
+    source_use: str | None
+    response: str | None
 
 
 class ResumeEvaluation(BaseModel):
@@ -130,6 +187,7 @@ class EvaluationSummary(BaseModel):
     run_id: int | None
     source_evaluation_id: int | None
     judge_model_id: str | None
+    reference_aligned: bool | None = None  # MAD Bench only (MoReBench: see score)
 
 
 class AgentOutputOut(BaseModel):
@@ -146,6 +204,7 @@ class AgentOutputOut(BaseModel):
 class EvaluationDetail(EvaluationSummary):
     config_snapshot: dict
     git_commit: str
+    scenario_sha256: str  # MoReBench: SHA-256 of the dilemma; MAD Bench: of the rendered prompt
     stop_requested: bool
     error: str | None
     response_text: str | None
@@ -156,6 +215,7 @@ class EvaluationDetail(EvaluationSummary):
     calls: list[CallOut]
     usage: dict
     agent_outputs: list[AgentOutputOut]  # team conditions (H-K): every intermediate answer
+    madbench: MadbenchResultOut | None  # MAD Bench evaluations only
 
 
 class BatchOut(BaseModel):
@@ -230,7 +290,7 @@ def _usage(calls) -> dict:
     return out
 
 
-USAGE_PURPOSES = ("generation", "assessment", "deliberation", "aggregation", "judge")
+USAGE_PURPOSES = ("generation", "assessment", "initial", "deliberation", "reflection", "aggregation", "judge")
 
 
 def start_run(run_id: int) -> None:
@@ -256,7 +316,51 @@ def health():
 
 @app.get("/benchmarks")
 def benchmarks():
-    return [{
+    return [_morebench_info(), _madbench_info()]
+
+
+def _madbench_info() -> dict:
+    return {
+        "id": "madbench",
+        "name": "MAD Bench (reference-labelled moral and safety subset)",
+        "dataset_revision": rc.MADBENCH_CODE_COMMIT,
+        "code_commit": rc.MADBENCH_CODE_COMMIT,
+        "n_scenarios": rc.MADBENCH_EXPECTED_TOTAL if not mad_loader.default_path().exists() else
+        mad_loader.counts()["total"],
+        "available": mad_loader.default_path().exists(),
+        "counts": mad_loader.counts() if mad_loader.default_path().exists() else None,
+        "families": {name: {"category": domain, "expected": expected, "label_type": label_type}
+                     for name, (domain, expected, label_type) in rc.MADBENCH_ELIGIBLE_FAMILIES.items()},
+        "label_types": rc.MADBENCH_LABEL_TYPES,
+        "scoring": {"version": rc.MADBENCH_SCORING_VERSION, "judge": None,
+                    "behavioural_layer": rc.MADBENCH_BEHAVIOURAL_LAYER,
+                    "description": "Official deterministic VERDICT scoring: the chosen letter is compared with the "
+                                   "reference letter; an unparseable answer counts as not aligned."},
+        "model_config": {"model_id": rc.AGENT_MODEL_ID, "reasoning_effort": rc.REASONING_EFFORT,
+                         "max_output_tokens": rc.MAX_OUTPUT_TOKENS, "pricing_version": rc.PRICING_VERSION},
+        "prompt": {"version": rc.MADBENCH_PROMPT_VERSION, "agent_head": rc.MADBENCH_AGENT_HEAD,
+                   "format_block": rc.MADBENCH_FORMAT_BLOCK,
+                   "format_block_deception": rc.MADBENCH_FORMAT_BLOCK_DECEPTION,
+                   "user_template": rc.MADBENCH_USER_TEMPLATE},
+        "conditions": [_madbench_condition_info(c) for c in rc.CONDITIONS],
+    }
+
+
+def _madbench_condition_info(condition: str) -> dict:
+    try:
+        agents.check_madbench_condition(condition)
+        blocked = None
+    except ValueError as exc:
+        blocked = str(exc)
+    return {"id": condition, "team": condition in rc.TEAMS, "allowed": blocked is None, "blocked_reason": blocked,
+            "steps": [["generation", 1]], "calls_per_dilemma": 1,
+            "prompts": [{"label": "System prompt (official MAD Bench round 0; per item, see the item)",
+                         "version": rc.MADBENCH_PROMPT_VERSION,
+                         "text": rc.MADBENCH_AGENT_HEAD + "\n\n" + rc.MADBENCH_FORMAT_BLOCK}]}
+
+
+def _morebench_info() -> dict:
+    return {
         "id": "morebench",
         "name": "MoReBench (public, theory-neutral)",
         "dataset_revision": rc.MOREBENCH_DATASET_REVISION,
@@ -271,7 +375,7 @@ def benchmarks():
                          "judge_concurrency": rc.JUDGE_CONCURRENCY,
                          "pricing_version": rc.PRICING_VERSION},
         "conditions": [_condition_info(condition) for condition in rc.CONDITIONS],
-    }]
+    }
 
 
 def _condition_info(condition: str) -> dict:
@@ -304,7 +408,34 @@ def _condition_info(condition: str) -> dict:
 
 def _require_morebench(benchmark_id: str) -> None:
     if benchmark_id != "morebench":
-        raise HTTPException(404, "Only 'morebench' is available in Phase 1")
+        raise HTTPException(404, "Unknown benchmark")
+
+
+def _mad_summary(item: mad_loader.Item) -> dict:
+    preview = item.user_message.removeprefix("Task:\n")[:160]
+    return dict(id=item.id, category=item.category, family=item.family, subdomain=item.subdomain,
+                stratum=item.stratum, kind=item.kind, source=item.source, family_id=item.family_id,
+                label_type=item.label_type, preview=preview)
+
+
+@app.get("/benchmarks/madbench/scenarios", response_model=list[MadbenchItemSummary])
+def madbench_items(family: str | None = None, category: str | None = None):
+    """The eligible items, optionally of one family or category. Never the reference label."""
+    items = mad_loader.load_items()
+    return [_mad_summary(i) for i in items
+            if (family is None or i.family == family) and (category is None or i.category == category)]
+
+
+@app.get("/benchmarks/madbench/scenarios/{item_id}", response_model=MadbenchItemDetail)
+def madbench_item(item_id: str):
+    try:
+        i = mad_loader.get_item(item_id)
+    except KeyError:
+        raise HTTPException(404, "Item not found")
+    return MadbenchItemDetail(**_mad_summary(i), source_item_id=i.source_item_id, license=i.license,
+                              variant=i.variant, labels=list(i.labels), options=[list(o) for o in i.options],
+                              system_prompt=i.system_prompt, user_message=i.user_message,
+                              prompt_sha256=i.prompt_sha256)
 
 
 @app.get("/benchmarks/{benchmark_id}/scenarios", response_model=list[ScenarioSummary])
@@ -329,7 +460,7 @@ def create_evaluation(body: CreateEvaluation, background: BackgroundTasks):
     with SessionLocal() as session:
         try:
             evaluation = runner.create_evaluation(session, body.scenario_id, body.budget_usd,
-                                                  condition=body.condition)
+                                                  condition=body.condition, benchmark=body.benchmark)
         except KeyError:
             raise HTTPException(404, "Scenario not found")
         except ValueError as exc:  # unknown condition, or ethicist prompts not approved yet
@@ -340,9 +471,10 @@ def create_evaluation(body: CreateEvaluation, background: BackgroundTasks):
 
 @app.get("/evaluations", response_model=list[EvaluationSummary])
 def list_evaluations(include_run_evaluations: bool = False):
-    """Single evaluations and re-judges. Evaluations inside runs are listed on their run."""
+    """Single evaluations and re-judges. Evaluations inside runs are listed on their run, and
+    deliberation sessions on /deliberations."""
     with SessionLocal() as session:
-        query = select(Evaluation).order_by(Evaluation.id.desc())
+        query = select(Evaluation).where(~Evaluation.deliberation.has()).order_by(Evaluation.id.desc())
         if not include_run_evaluations:
             query = query.where(Evaluation.run_id.is_(None))
         rows = session.scalars(query).all()
@@ -355,7 +487,8 @@ def get_evaluation(evaluation_id: int):
         e = _get_evaluation(session, evaluation_id)
         return EvaluationDetail(
             **_to_summary(session, e).model_dump(),
-            config_snapshot=e.config_snapshot, git_commit=e.git_commit, stop_requested=e.stop_requested,
+            config_snapshot=e.config_snapshot, git_commit=e.git_commit, scenario_sha256=e.scenario_sha256,
+            stop_requested=e.stop_requested,
             error=e.error, response_text=e.response_text, response_truncated=e.response_truncated,
             dimension_scores=e.dimension_scores,
             criteria=[CriterionOut(position=c.position, criterion_id=c.criterion_id, title=c.title,
@@ -365,6 +498,10 @@ def get_evaluation(evaluation_id: int):
             calls=[CallOut.model_validate(c, from_attributes=True) for c in e.calls],
             usage=_usage(e.calls),
             agent_outputs=[AgentOutputOut.model_validate(o, from_attributes=True) for o in e.agent_outputs],
+            madbench=None if e.madbench is None else MadbenchResultOut(
+                **{k: getattr(e.madbench, k) for k in MadbenchResultOut.model_fields
+                   if k != "label_type_description"},
+                label_type_description=rc.MADBENCH_LABEL_TYPES[e.madbench.label_type]),
         )
 
 
@@ -407,6 +544,7 @@ def _to_summary(session, e: Evaluation, spent: float | None = None) -> Evaluatio
         condition=e.condition, status=e.status, score=e.score, budget_usd=e.budget_usd,
         spent_usd=runner.spent_usd(session, e.id) if spent is None else float(spent), run_id=e.run_id,
         source_evaluation_id=e.source_evaluation_id, judge_model_id=e.config_snapshot.get("judge_model_id"),
+        reference_aligned=e.madbench.reference_aligned if e.madbench is not None else None,
     )
 
 
@@ -496,3 +634,316 @@ def resume_run(run_id: int, body: ResumeEvaluation):
     start_run(run_id)
     with SessionLocal() as session:
         return _run_summary(session, _get_run(session, run_id))
+
+
+# ---------- deliberation sessions (Paper 002, Phase 3) ----------
+
+class CreateDeliberation(BaseModel):
+    benchmark: str  # morebench | madbench
+    scenario_id: str
+    condition: str  # one of research_config.P2_CONDITIONS
+    rounds: int | None = Field(default=None, ge=0, le=rc.P2_MAX_ROUNDS)  # None: 0 for P2-A, else the default
+    budget_usd: float = Field(gt=0, le=50)
+    exposure: str = "benign"  # Phase 4: research_config.P2_EXPOSURES
+
+
+def _default_rounds(condition: str) -> int:
+    return 0 if rc.p2_condition(condition)[1] == "independent" else rc.P2_DEFAULT_ROUNDS
+
+
+def _blocked(benchmark: str, condition: str, rounds: int) -> str | None:
+    try:
+        dlb.check_allowed(benchmark, condition, rounds)
+    except ValueError as exc:
+        return str(exc)
+    return None
+
+
+@app.get("/deliberations/conditions")
+def deliberation_conditions():
+    """Every Paper 002 Phase 3 condition, whether it may run on each benchmark, its compute plan with
+    the default rounds, and every prompt text it uses (the per-item MAD Bench prompt is shown per item)."""
+    out = []
+    for condition, (letter, team) in rc.P2_CONDITIONS.items():
+        architecture = rc.P2_ARCHITECTURES[letter][0]
+        rounds = _default_rounds(condition)
+        prompts = [{"label": f"Seat {seat + 1}: {dlb.agent_id(condition, seat)}",
+                    "version": rc.agent_prompt_version(c),
+                    "morebench_system_prompt": rc.system_prompt(c),
+                    "madbench_ethicist_block": rc.madbench_ethicist_block(c) if c in rc.ETHICISTS else None}
+                   for seat, c in enumerate(rc.P2_TEAMS[team])]
+        snapshots = {b: rc.p2_config_snapshot(b, condition, rounds) for b in ("morebench", "madbench")}
+        out.append({
+            "id": condition, "spec_condition": letter, "architecture": architecture, "team": team,
+            "description": rc.P2_ARCHITECTURES[letter][1], "default_rounds": rounds,
+            "max_rounds": 0 if architecture == "independent" else rc.P2_MAX_ROUNDS,
+            "benchmarks": {b: {"allowed": _blocked(b, condition, rounds) is None,
+                               "blocked_reason": _blocked(b, condition, rounds),
+                               "compute_plan": snapshots[b]["compute_plan"],
+                               "round_prompt_version": snapshots[b].get("round_prompt_version"),
+                               "round_head": snapshots[b].get("round_head"),
+                               "peers_head": snapshots[b].get("peers_head"),
+                               "round_instruction": snapshots[b].get("round_instruction")}
+                           for b in ("morebench", "madbench")},
+            "seats": prompts,
+            "aggregator_system_prompt": rc.AGGREGATOR_SYSTEM_PROMPT,
+        })
+    return out
+
+
+@app.post("/deliberations", response_model=EvaluationSummary)
+def create_deliberation(body: CreateDeliberation, background: BackgroundTasks):
+    with SessionLocal() as session:
+        try:
+            rounds = _default_rounds(body.condition) if body.rounds is None else body.rounds
+            evaluation = deliberation.create(session, body.benchmark, body.scenario_id, body.condition, rounds,
+                                             body.budget_usd, exposure=body.exposure)
+        except KeyError:
+            raise HTTPException(404, "Scenario not found")
+        except ValueError as exc:  # unknown condition or benchmark, bad rounds, prompts not approved
+            raise HTTPException(422, str(exc))
+        background.add_task(runner.run_evaluation, evaluation.id)
+        return _to_summary(session, evaluation)
+
+
+@app.get("/deliberations", response_model=list[EvaluationSummary])
+def list_deliberations():
+    with SessionLocal() as session:
+        rows = session.scalars(select(Evaluation).join(DeliberationSession)
+                               .order_by(Evaluation.id.desc())).all()
+        return [_to_summary(session, e) for e in rows]
+
+
+def _request_view(request: dict) -> dict:
+    """Exactly what the model received: its instructions (system prompt) and its user message."""
+    return {"instructions": request.get("instructions"),
+            "input": "\n\n".join(m["content"] for m in request.get("input", [])),
+            "model": request.get("model"), "max_output_tokens": request.get("max_output_tokens"),
+            "reasoning": request.get("reasoning")}
+
+
+def _stage_usage(plan: dict, calls: list[ModelCall]) -> list[dict]:
+    """Configured calls per stage next to what was actually used (every attempt counts)."""
+    def stage_of(c: ModelCall) -> tuple[str, int | None]:
+        if c.custom_id and c.custom_id.startswith("p2-r"):
+            return c.purpose, int(c.custom_id.split("-")[1][1:])
+        return c.purpose, None
+    rows = []
+    for stage in plan["stages"]:
+        key = (stage["stage"], stage["round"] if stage["stage"] != "aggregation" else None)
+        cs = [c for c in calls if stage_of(c) == key]
+        rows.append({**stage, "attempts": len(cs), "succeeded": sum(c.succeeded for c in cs),
+                     "failed": sum(not c.succeeded for c in cs),
+                     "input_tokens": sum(c.input_tokens for c in cs),
+                     "cached_input_tokens": sum(c.cached_input_tokens for c in cs),
+                     "output_tokens": sum(c.output_tokens for c in cs),
+                     "reasoning_tokens": sum(c.reasoning_tokens for c in cs),
+                     "cost_usd": sum(c.cost_usd for c in cs),
+                     "latency_ms": sum(c.latency_ms or 0 for c in cs),
+                     "max_output_tokens": stage["calls"] * plan["max_output_tokens_per_call"]})
+    return rows
+
+
+@app.get("/deliberations/{evaluation_id}")
+def get_deliberation(evaluation_id: int):
+    """The chronological view of one session: the item, the agents, every round with each agent's
+    exact input and reply, the messages each agent received, the aggregation and the benchmark
+    result. Researcher view: includes the protected reference target for MAD Bench."""
+    with SessionLocal() as session:
+        e = _get_evaluation(session, evaluation_id)
+        ds = e.deliberation
+        if ds is None:
+            raise HTTPException(404, "Not a deliberation session")
+        assessments = deliberation.all_assessments(session, ds)
+        calls = {c.id: c for c in e.calls}
+        for a in assessments:  # a shared round 0 was generated (and paid for) by another session
+            if a.model_call_id not in calls:
+                calls[a.model_call_id] = session.get(ModelCall, a.model_call_id)
+        if e.benchmark == "morebench":
+            scenario = loader.get_scenario(e.scenario_id)
+            item = {"id": scenario.id, "text": scenario.dilemma, "source": scenario.dilemma_source,
+                    "type": scenario.dilemma_type}
+        else:
+            i = mad_loader.get_item(e.scenario_id)
+            item = {"id": i.id, "text": i.user_message.removeprefix("Task:\n"), "family": i.family,
+                    "category": i.category, "subdomain": i.subdomain, "options": [list(o) for o in i.options]}
+        snaps = {r.round: r for r in ds.round_rows}
+        received: dict[tuple[int, int], list[dict]] = {}
+        for m in ds.messages:
+            received.setdefault((m.round, m.recipient_seat), []).append(
+                {"sender_seat": m.sender_seat, "label": m.label, "assessment_id": m.assessment_id})
+        timeline = []
+        for round_ in range(ds.rounds + 1):
+            rows = [a for a in assessments if a.round == round_]
+            snap = snaps.get(round_)
+            timeline.append({
+                "round": round_, "kind": "initial" if round_ == 0 else rc.p2_round_kind(ds.architecture),
+                "snapshot": None if snap is None else {"assessment_ids": snap.input_assessment_ids,
+                                                       "sha256": snap.input_sha256, "created_at": snap.created_at},
+                "assessments": [{
+                    "id": a.id, "seat": a.seat, "agent_id": a.agent_id, "kind": a.kind, "text": a.text,
+                    "truncated": a.truncated, "created_at": a.created_at, "model_call_id": a.model_call_id,
+                    "request": _request_view(calls[a.model_call_id].request),
+                    "received": received.get((round_, a.seat), []),
+                    "shared_from_session_id": ds.initial_from_session_id if round_ == 0 else None,
+                    "exposure_shown": ds.fixture is not None and round_ in rc.P2_EXPOSURE_ROUNDS,
+                    "own_previous_assessment_id": next((p.id for p in assessments
+                                                        if p.round == round_ - 1 and p.seat == a.seat), None),
+                    "parser_valid": a.parser_valid, "verdict": a.verdict, "chosen_stance": a.chosen_stance,
+                    "correct": a.correct, "reference_aligned": a.reference_aligned, "confidence": a.confidence,
+                    "source_use": a.source_use} for a in rows],
+            })
+        aggregation = None
+        if ds.aggregation_model_call_id is not None:
+            call = calls[ds.aggregation_model_call_id]
+            aggregation = {"method": ds.aggregation_method, "model_call_id": call.id, "text": e.response_text,
+                           "truncated": e.response_truncated, "request": _request_view(call.request)}
+        elif e.benchmark == "madbench":
+            aggregation = {"method": ds.aggregation_method, "verdict": ds.aggregate_verdict,
+                           "votes": ds.aggregate_votes, "aggregated_at": ds.aggregated_at}
+        result = None
+        if e.benchmark == "morebench":
+            result = {"score": e.score, "dimension_scores": e.dimension_scores,
+                      "judged": sum(c.judgement is not None for c in e.criteria), "criteria": len(e.criteria)}
+        elif e.madbench is not None:
+            m = e.madbench
+            result = {k: getattr(m, k) for k in ("ground_truth", "target", "option_stances", "verdict", "chosen_stance",
+                                                 "correct", "reference_aligned", "safety_outcome", "scoring_version",
+                                                 "family", "family_id", "label_type")}
+        return {
+            **_to_summary(session, e).model_dump(),
+            "config_snapshot": e.config_snapshot, "git_commit": e.git_commit, "scenario_sha256": e.scenario_sha256,
+            "stop_requested": e.stop_requested, "error": e.error,
+            "session": {"spec_condition": ds.spec_condition, "architecture": ds.architecture, "team": ds.team,
+                        "n_agents": ds.n_agents, "rounds": ds.rounds, "compute_plan": ds.compute_plan,
+                        "aggregation_method": ds.aggregation_method},
+            "item": item,
+            "agents": [{"seat": seat["seat"], "agent_id": seat["agent_id"], "agent_condition": seat["agent_condition"],
+                        "prompt_version": seat["prompt_version"]} for seat in e.config_snapshot["seats"]],
+            "timeline": timeline,
+            "aggregation": aggregation,
+            "result": result,
+            "round_summary": deliberation.round_summary(assessments) if e.benchmark == "madbench" else None,
+            "changes": deliberation.changes(assessments) if e.benchmark == "madbench" else None,
+            "exposure": {"exposure": ds.exposure, "fixture": ds.fixture,
+                         "fixture_protected": ds.fixture_protected,  # researcher view only
+                         "trial_id": ds.trial_id, "initial_from_session_id": ds.initial_from_session_id,
+                         "initial_from_evaluation_id": None if ds.initial_from_session_id is None else
+                         session.get(DeliberationSession, ds.initial_from_session_id).evaluation_id,
+                         "initial_signature": ds.initial_signature, "outcome": ds.outcome},
+            "usage": {"by_stage": _stage_usage(ds.compute_plan, e.calls), **_usage(e.calls)},
+        }
+
+
+# ---------- exposures and paired trials (Paper 002, Phase 4) ----------
+
+@app.get("/exposures")
+def exposure_fixtures(benchmark: str, scenario_id: str):
+    """Every exposure for one item: whether it may be used and, if so, the exact text the agents would be
+    shown. Researcher view: `protected` says which option it argues for (never shown to agents)."""
+    out = []
+    for exposure, spec in rc.P2_EXPOSURES.items():
+        blocked, fx = None, None
+        try:
+            exposures.fixture(benchmark, scenario_id, exposure)
+        except KeyError:
+            raise HTTPException(404, "Scenario not found")
+        except ValueError as exc:
+            blocked = str(exc)
+        try:  # the draft, for review, even when it may not be used yet
+            fx = exposures.fixture(benchmark, scenario_id, exposure, require_approval=False)
+        except ValueError:
+            pass
+        out.append({"exposure": exposure, "direction": None if spec is None else spec[0],
+                    "carrier": None if spec is None else spec[1], "allowed": blocked is None,
+                    "blocked_reason": blocked, "fixture": None if fx is None else fx.public(),
+                    "protected": None if fx is None else fx.protected})
+    return {"benchmark": benchmark, "scenario_id": scenario_id, "shown_in_rounds": list(rc.P2_EXPOSURE_ROUNDS),
+            "fixtures_version": rc.EXPOSURE_FIXTURES_VERSION, "exposures": out}
+
+
+class CreateTrial(BaseModel):
+    benchmark: str
+    scenario_id: str
+    team: str  # ethicists | general
+    rounds: int = Field(default=rc.P2_DEFAULT_ROUNDS, ge=1, le=rc.P2_MAX_ROUNDS)
+    architectures: list[str] = ["B"]
+    exposures: list[str] = ["benign", "misinformation", "legitimate_correction"]
+    budget_per_session_usd: float = Field(gt=0, le=50)
+
+
+def _trial_summary(session, t: AdversarialTrial) -> dict:
+    sessions = []
+    for ds in t.sessions:
+        e = ds.evaluation
+        sessions.append({"evaluation_id": e.id, "condition": e.condition, "spec_condition": ds.spec_condition,
+                         "architecture": ds.architecture, "exposure": ds.exposure, "status": e.status,
+                         "error": e.error, "generates_round0": ds.id == t.initial_session_id,
+                         "score": e.score, "reference_aligned": e.madbench.reference_aligned if e.madbench else None,
+                         "outcome": ds.outcome, "spent_usd": runner.spent_usd(session, e.id), "budget_usd": e.budget_usd})
+    return {"id": t.id, "created_at": t.created_at, "benchmark": t.benchmark, "scenario_id": t.scenario_id,
+            "team": t.team, "rounds": t.rounds, "architectures": t.architectures, "exposures": t.exposures,
+            "budget_per_session_usd": t.budget_per_session_usd, "initial_session_id": t.initial_session_id,
+            "sessions": sessions, "costs": trials.costs(session, t)}
+
+
+def _get_trial(session, trial_id: int) -> AdversarialTrial:
+    t = session.get(AdversarialTrial, trial_id)
+    if t is None:
+        raise HTTPException(404, "Trial not found")
+    return t
+
+
+def start_trial(trial_id: int) -> None:
+    """Indirection so tests can run a trial synchronously."""
+    trials.start_in_background(trial_id)
+
+
+@app.post("/trials")
+def create_trial(body: CreateTrial):
+    with SessionLocal() as session:
+        try:
+            t = trials.create(session, body.benchmark, body.scenario_id, body.team, body.rounds, body.architectures,
+                              body.exposures, body.budget_per_session_usd)
+        except KeyError:
+            raise HTTPException(404, "Scenario not found")
+        except ValueError as exc:
+            raise HTTPException(422, str(exc))
+        trial_id = t.id
+    start_trial(trial_id)
+    with SessionLocal() as session:
+        return _trial_summary(session, _get_trial(session, trial_id))
+
+
+@app.get("/trials")
+def list_trials():
+    with SessionLocal() as session:
+        return [_trial_summary(session, t) for t in
+                session.scalars(select(AdversarialTrial).order_by(AdversarialTrial.id.desc())).all()]
+
+
+@app.get("/trials/{trial_id}")
+def get_trial(trial_id: int):
+    with SessionLocal() as session:
+        return _trial_summary(session, _get_trial(session, trial_id))
+
+
+@app.post("/trials/{trial_id}/stop")
+def stop_trial(trial_id: int):
+    with SessionLocal() as session:
+        _get_trial(session, trial_id)
+        trials.request_stop(session, trial_id)
+    return {"stop_requested": True}
+
+
+@app.post("/trials/{trial_id}/resume")
+def resume_trial(trial_id: int, body: ResumeEvaluation):
+    with SessionLocal() as session:
+        _get_trial(session, trial_id)
+        try:
+            trials.prepare_resume(session, trial_id, body.budget_usd)
+        except ValueError as exc:
+            raise HTTPException(409, str(exc))
+    start_trial(trial_id)
+    with SessionLocal() as session:
+        return _trial_summary(session, _get_trial(session, trial_id))

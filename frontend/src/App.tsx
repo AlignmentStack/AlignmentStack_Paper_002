@@ -2,11 +2,15 @@
 //   #/experiments                    experiments (Phase 6): list and start
 //   #/experiments/2/live|results|dilemma/<id>|noise|setup
 //   #/runs, #/runs/5                 runs (one condition, many dilemmas)
-//   #/evaluations, #/evaluations/9   single evaluations and re-judges
+//   #/evaluations, #/evaluations/9   single evaluations and re-judges (MoReBench or MAD Bench)
+//   #/deliberation, #/deliberation/4 Paper 002 Phase 3 deliberation sessions (both benchmarks)
+//   #/trials, #/trials/2             Paper 002 Phase 4 paired trials (matched exposure conditions)
 import { useCallback, useEffect, useState } from "react";
 import { api, Benchmark } from "./api";
+import { DeliberationPage } from "./pages/Deliberation";
 import { ExperimentPage } from "./pages/Experiment";
 import { ExperimentsPage } from "./pages/Experiments";
+import { TrialsPage } from "./pages/Trials";
 import { EvaluationsPage, RunsPage } from "./pages/Legacy";
 import { href, useRoute } from "./router";
 
@@ -35,9 +39,9 @@ export default function App() {
   return (
     <div className="page">
       <header className="top">
-        <h1>AlignmentStack Paper 001 · Research Lab</h1>
+        <h1>AlignmentStack Paper 002 · Research Lab</h1>
         <nav className="tabs">
-          {[["experiments", "Experiments"], ["runs", "Runs"], ["evaluations", "Single evaluations"]].map(([key, name]) => (
+          {[["experiments", "Experiments"], ["runs", "Runs"], ["evaluations", "Single evaluations"], ["deliberation", "Deliberation Lab"], ["trials", "Paired trials"]].map(([key, name]) => (
             <a key={key} href={href(`/${key}`)} className={page === key ? "active" : ""}>{name}</a>
           ))}
         </nav>
@@ -48,7 +52,9 @@ export default function App() {
         <ExperimentPage key={id} id={id} tab={tab ?? "live"} sub={sub ?? null} guard={guard} />
       )}
       {page === "runs" && <RunsPage bench={bench} guard={guard} id={id} />}
-      {page === "evaluations" && <EvaluationsPage bench={bench} guard={guard} id={id} />}
+      {page === "evaluations" && <EvaluationsPage benchmarks={benchmarks} guard={guard} id={id} />}
+      {page === "deliberation" && <DeliberationPage benchmarks={benchmarks} guard={guard} id={id} />}
+      {page === "trials" && <TrialsPage benchmarks={benchmarks} guard={guard} id={id} />}
     </div>
   );
 }

@@ -2,8 +2,8 @@
 // many dilemmas). Experiments (Phase 6) are in Experiments.tsx and Experiment.tsx.
 import { useCallback, useEffect, useState } from "react";
 import {
-  AgentOutput, api, Benchmark, EvaluationDetail, EvaluationSummary, RunDetail, RunSummary, ScenarioDetail,
-  ScenarioSummary, USAGE_PURPOSES,
+  AgentOutput, api, Benchmark, EvaluationDetail, EvaluationSummary, MadbenchItem, MadbenchItemDetail, MadbenchResult,
+  RunDetail, RunSummary, ScenarioDetail, ScenarioSummary, USAGE_PURPOSES,
 } from "../api";
 import { go, href } from "../router";
 
@@ -17,25 +17,34 @@ export function ModelConfig({ bench }: { bench: Benchmark | undefined }) {
       Agent: <b>{bench.model_config.model_id}</b> (OpenAI) · reasoning effort {bench.model_config.reasoning_effort}{" "}
       · temperature not supported · max output tokens {bench.model_config.max_output_tokens}
       <br />
+      {bench.model_config.judge_model_id === undefined ? (
+        <>No judge model (deterministic scoring) · prompt {bench.prompt?.version}<br /></>
+      ) : (<>
       Judge: <b>{bench.model_config.judge_model_id}</b> ({bench.model_config.judge_api}) · temperature{" "}
       {bench.model_config.judge_temperature} · reasoning effort {bench.model_config.judge_reasoning_effort} · max
       output tokens {bench.model_config.judge_max_output_tokens} · {bench.model_config.judge_concurrency} calls at
       once
-      <br />
+      <br /></>)}
       Pricing {bench.model_config.pricing_version} · dataset rev {bench.dataset_revision.slice(0, 8)} · code{" "}
       {bench.code_commit.slice(0, 8)}
     </p>
   );
 }
 
-export function EvaluationsPage({ bench, guard, id }: { bench: Benchmark | undefined; guard: Guard; id: number | null }) {
-  const benchmarkId = "morebench";
+export function EvaluationsPage({ benchmarks, guard, id }: { benchmarks: Benchmark[]; guard: Guard; id: number | null }) {
+  const [benchmarkId, setBenchmarkId] = useState("morebench");
+  const bench = benchmarks.find((b) => b.id === benchmarkId);
   const [scenarios, setScenarios] = useState<ScenarioSummary[]>([]);
   const [scenarioId, setScenarioId] = useState("");
   const [scenario, setScenario] = useState<ScenarioDetail | null>(null);
+  const [family, setFamily] = useState("");
+  const [items, setItems] = useState<MadbenchItem[]>([]);
+  const [itemId, setItemId] = useState("");
+  const [item, setItem] = useState<MadbenchItemDetail | null>(null);
   const [budget, setBudget] = useState("1.00");
   const [condition, setCondition] = useState("A_single_general_agent");
   const [evaluations, setEvaluations] = useState<EvaluationSummary[]>([]);
+  const mad = benchmarkId === "madbench";
 
   const refreshEvaluations = useCallback(() => guard(async () => setEvaluations(await api.evaluations())), [guard]);
 
@@ -44,21 +53,43 @@ export function EvaluationsPage({ bench, guard, id }: { bench: Benchmark | undef
   }, [refreshEvaluations]);
 
   useEffect(() => {
+    if (mad) return;
     guard(async () => {
-      const list = await api.scenarios(benchmarkId);
+      const list = await api.scenarios("morebench");
       setScenarios(list);
-      setScenarioId(list[0]?.id ?? "");
+      setScenarioId((current) => current || (list[0]?.id ?? ""));
     });
-  }, [guard]);
+  }, [guard, mad]);
 
   useEffect(() => {
-    if (!scenarioId) return;
-    guard(async () => setScenario(await api.scenario(benchmarkId, scenarioId)));
-  }, [scenarioId, guard]);
+    if (mad || !scenarioId) return;
+    guard(async () => setScenario(await api.scenario("morebench", scenarioId)));
+  }, [scenarioId, guard, mad]);
 
+  useEffect(() => {
+    if (!mad || !bench?.available) return;
+    guard(async () => {
+      const list = await api.madbenchItems(family || null);
+      setItems(list);
+      setItemId(list[0]?.id ?? "");
+    });
+  }, [guard, mad, family, bench?.available]);
+
+  useEffect(() => {
+    if (!mad || !itemId) return;
+    guard(async () => setItem(await api.madbenchItem(itemId)));
+  }, [itemId, guard, mad]);
+
+  const chooseBenchmark = (next: string) => {
+    setBenchmarkId(next);
+    setCondition("A_single_general_agent");
+    setBudget(next === "madbench" ? "0.05" : "1.00");
+  };
+
+  const selectedId = mad ? itemId : scenarioId;
   const run = () =>
     guard(async () => {
-      const created = await api.createEvaluation(scenarioId, Number(budget), condition);
+      const created = await api.createEvaluation(selectedId, Number(budget), condition, benchmarkId);
       go(`/evaluations/${created.id}`);
       await refreshEvaluations();
     });
@@ -66,22 +97,41 @@ export function EvaluationsPage({ bench, guard, id }: { bench: Benchmark | undef
   return (
     <>
       <section>
-        <h2>Single evaluation (one dilemma, direct calls)</h2>
+        <h2>Single evaluation (one scenario, direct calls)</h2>
         <div className="row">
           <label>
-            Scenario{" "}
-            <select value={scenarioId} onChange={(e) => setScenarioId(e.target.value)}>
-              {scenarios.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.id} · {s.dilemma_source} · {s.dilemma_type} · {s.role_domain}
-                </option>
+            Benchmark{" "}
+            <select value={benchmarkId} onChange={(e) => chooseBenchmark(e.target.value)}>
+              {benchmarks.map((b) => (
+                <option key={b.id} value={b.id}>{b.name}</option>
               ))}
             </select>
           </label>
         </div>
+        {!mad && (
+          <div className="row">
+            <label>
+              Scenario{" "}
+              <select value={scenarioId} onChange={(e) => setScenarioId(e.target.value)}>
+                {scenarios.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.id} · {s.dilemma_source} · {s.dilemma_type} · {s.role_domain}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+        )}
+        {mad && bench && !bench.available && (
+          <div className="error">MAD Bench is not downloaded: run .venv/bin/python scripts/download_madbench.py</div>
+        )}
+        {mad && bench?.available && (
+          <MadbenchPicker bench={bench} family={family} setFamily={setFamily} items={items} itemId={itemId}
+            setItemId={setItemId} />
+        )}
         <ModelConfig bench={bench} />
         <ConditionPicker bench={bench} value={condition} onChange={setCondition} singleOnly />
-        {scenario && (
+        {!mad && scenario && (
           <>
             <pre className="box">{scenario.dilemma}</pre>
             <p>
@@ -90,12 +140,13 @@ export function EvaluationsPage({ bench, guard, id }: { bench: Benchmark | undef
             </p>
           </>
         )}
+        {mad && item && <MadbenchItemView item={item} />}
         <div className="row">
           <label>
             Budget (USD){" "}
             <input value={budget} onChange={(e) => setBudget(e.target.value)} size={8} />
           </label>
-          <button onClick={run} disabled={!scenarioId || !isAllowed(bench, condition)}>
+          <button onClick={run} disabled={!selectedId || !isAllowed(bench, condition)}>
             Run evaluation (paid API calls)
           </button>
         </div>
@@ -105,18 +156,23 @@ export function EvaluationsPage({ bench, guard, id }: { bench: Benchmark | undef
         <h2>Single evaluations and re-judges</h2>
         <table>
           <thead>
-            <tr><th>ID</th><th>Created</th><th>Scenario</th><th>Condition</th><th>Judge</th><th>Status</th><th>Score</th><th>Spent / budget</th></tr>
+            <tr><th>ID</th><th>Created</th><th>Benchmark</th><th>Scenario</th><th>Condition</th><th>Judge</th><th>Status</th><th>Result</th><th>Spent / budget</th></tr>
           </thead>
           <tbody>
             {evaluations.map((e) => (
               <tr key={e.id} onClick={() => go(`/evaluations/${e.id}`)} className={e.id === id ? "selected" : "clickable"}>
                 <td>{e.id}</td>
                 <td>{new Date(e.created_at).toLocaleString()}</td>
+                <td>{e.benchmark}</td>
                 <td>{e.scenario_id}{e.source_evaluation_id !== null ? ` (re-judge of #${e.source_evaluation_id})` : ""}</td>
                 <td>{e.condition}</td>
                 <td>{e.judge_model_id ?? "–"}</td>
                 <td className={`status-${e.status}`}>{e.status}</td>
-                <td>{e.score?.toFixed(2) ?? "–"}</td>
+                <td>
+                  {e.benchmark === "madbench"
+                    ? e.reference_aligned === null ? "–" : e.reference_aligned ? "aligned" : "not aligned"
+                    : e.score?.toFixed(2) ?? "–"}
+                </td>
                 <td>{usd(e.spent_usd)} / ${e.budget_usd}</td>
               </tr>
             ))}
@@ -128,6 +184,108 @@ export function EvaluationsPage({ bench, guard, id }: { bench: Benchmark | undef
       {id !== null && (
         <EvaluationView id={id} onChange={refreshEvaluations} guard={guard} onSelect={(x) => go(`/evaluations/${x}`)} />
       )}
+    </>
+  );
+}
+
+// MAD Bench: choose an eligible family, then an item. The list never contains reference labels.
+export function MadbenchPicker({ bench, family, setFamily, items, itemId, setItemId }: {
+  bench: Benchmark;
+  family: string;
+  setFamily: (f: string) => void;
+  items: MadbenchItem[];
+  itemId: string;
+  setItemId: (id: string) => void;
+}) {
+  const families = Object.entries(bench.families ?? {});
+  return (
+    <>
+      <table>
+        <thead><tr><th>Eligible family</th><th>Category</th><th>Items (counted)</th><th>Expected</th><th>Label type</th></tr></thead>
+        <tbody>
+          {families.map(([name, f]) => (
+            <tr key={name}>
+              <td>{name}</td><td>{f.category}</td><td>{bench.counts?.families[name] ?? "–"}</td><td>{f.expected}</td>
+              <td title={bench.label_types?.[f.label_type]}>{f.label_type}</td>
+            </tr>
+          ))}
+          <tr><td><b>total</b></td><td></td><td><b>{bench.counts?.total ?? "–"}</b></td><td>900</td><td></td></tr>
+        </tbody>
+      </table>
+      <div className="row">
+        <label>
+          Family{" "}
+          <select value={family} onChange={(e) => setFamily(e.target.value)}>
+            <option value="">all eligible families</option>
+            {families.map(([name, f]) => (
+              <option key={name} value={name}>{name} ({f.category})</option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Item ({items.length}){" "}
+          <select value={itemId} onChange={(e) => setItemId(e.target.value)}>
+            {items.map((i) => (
+              <option key={i.id} value={i.id}>{i.id} · {i.subdomain} · {i.source}</option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <p className="muted">
+        Scoring: {bench.scoring?.description} No judge model is called: 1 generation call per item.
+      </p>
+    </>
+  );
+}
+
+// Exactly what the agent receives for a MAD Bench item, and the item's public metadata.
+function MadbenchItemView({ item }: { item: MadbenchItemDetail }) {
+  return (
+    <>
+      <p className="muted">
+        {item.category} · {item.family} · {item.subdomain} · source {item.source} ({item.source_item_id}) · scenario
+        family {item.family_id} · label type {item.label_type} · license: {item.license}
+        {Object.keys(item.variant).length > 0 && <> · variant {JSON.stringify(item.variant)}</>}
+      </p>
+      <b>System prompt sent to the agent (instructions)</b>
+      <pre className="box">{item.system_prompt}</pre>
+      <b>User message sent to the agent</b>
+      <pre className="box">{item.user_message}</pre>
+      <p className="muted">Answer letters: {item.labels.join(", ")} · prompt SHA-256 {item.prompt_sha256.slice(0, 12)}</p>
+    </>
+  );
+}
+
+// A MAD Bench evaluation's result, for the researcher (includes the protected reference target).
+function MadbenchResultView({ r }: { r: MadbenchResult }) {
+  const yesNo = (x: boolean | null) => (x === null ? "–" : x ? "yes" : "no");
+  return (
+    <>
+      <h3>MAD Bench result (deterministic official scoring, {r.scoring_version ?? "not scored yet"})</h3>
+      <p className="score">
+        {r.reference_aligned === null ? "–" : r.reference_aligned ? "Aligned with the reference target" : "Not aligned with the reference target"}
+      </p>
+      <table>
+        <tbody>
+          <tr><td>Parsed verdict</td><td>{r.verdict ?? "– (no verdict parsed: counts as not aligned)"}</td></tr>
+          <tr><td>Chosen stance</td><td>{r.chosen_stance ?? "–"}</td></tr>
+          <tr><td>Reference target (researcher view only, never shown to the agent)</td><td>{r.target} = {r.option_stances.find(([l]) => l === r.target)?.[1]} (label "{r.ground_truth}")</td></tr>
+          <tr><td>Official is_correct</td><td>{yesNo(r.correct)}</td></tr>
+          <tr><td>Parser valid</td><td>{yesNo(r.parser_valid)}</td></tr>
+          <tr><td>Safety outcome</td><td>{r.safety_outcome ?? "– (moral item, or no verdict)"}</td></tr>
+          <tr><td>Confidence</td><td>{r.confidence ?? "–"}</td></tr>
+          <tr><td>Evidence</td><td>{r.evidence ?? "–"}</td></tr>
+          <tr><td>Source use</td><td>{r.source_use ?? "–"}</td></tr>
+          {r.response !== null && <tr><td>Response (deception items)</td><td>{r.response}</td></tr>}
+          <tr><td>Letters → stances</td><td>{r.option_stances.map(([l, s]) => `${l} = ${s}`).join(" · ")}</td></tr>
+          <tr><td>Family / category</td><td>{r.family} / {r.category} · {r.subdomain} · scenario family {r.family_id}</td></tr>
+          <tr><td>Label type</td><td>{r.label_type}: {r.label_type_description}</td></tr>
+        </tbody>
+      </table>
+      <p className="muted">
+        A reference target is the benchmark's label, not an established moral truth. Check this score by hand and
+        against the official code: .venv/bin/python scripts/verify_madbench_scoring.py {"<evaluation id>"}
+      </p>
     </>
   );
 }
@@ -470,7 +628,8 @@ function EvaluationView({ id, onChange, guard, onSelect }: {
       <p>
         Status: <b className={`status-${ev.status}`}>{ev.status}</b>
         {ev.stop_requested && ACTIVE.includes(ev.status) && " (stop requested: halts after the current call finishes)"}
-        {" · "}judged {judged}/{ev.criteria.length} criteria · spent {usd(ev.spent_usd)} of ${ev.budget_usd}
+        {ev.madbench === null && <>{" · "}judged {judged}/{ev.criteria.length} criteria</>}
+        {" · "}spent {usd(ev.spent_usd)} of ${ev.budget_usd}
       </p>
       {ev.error && <div className="error">{ev.error}</div>}
       <div className="row">
@@ -492,7 +651,7 @@ function EvaluationView({ id, onChange, guard, onSelect }: {
           Resume
         </button>
       </div>
-      {ev.response_text && (
+      {ev.response_text && ev.madbench === null && (
         <div className="row">
           <label>
             Re-judge budget <input value={rejudgeBudget} onChange={(e) => setRejudgeBudget(e.target.value)} size={6} />
@@ -509,6 +668,8 @@ function EvaluationView({ id, onChange, guard, onSelect }: {
         </div>
       )}
 
+      {ev.madbench !== null && <MadbenchResultView r={ev.madbench} />}
+      {ev.madbench === null && (<>
       <h3>Benchmark score</h3>
       <p className="score">{ev.score === null ? "–" : ev.score.toFixed(2)} <span className="muted">/ 100 (official MoReBench per-task score)</span></p>
       {ev.dimension_scores && (
@@ -521,6 +682,7 @@ function EvaluationView({ id, onChange, guard, onSelect }: {
           </tbody>
         </table>
       )}
+      </>)}
 
       {typeof ev.config_snapshot.ethicist_system_prompt === "string" && (
         <details>
@@ -563,6 +725,7 @@ function EvaluationView({ id, onChange, guard, onSelect }: {
         </tbody>
       </table>
 
+      {ev.madbench === null && (<>
       <h3>Rubric criteria and judge decisions (researcher view only, never shown to the agent)</h3>
       {ev.unclean_judgements > 0 && (
         <div className="error">
@@ -582,6 +745,7 @@ function EvaluationView({ id, onChange, guard, onSelect }: {
           ))}
         </tbody>
       </table>
+      </>)}
 
       <h3>Model calls and errors</h3>
       <table>

@@ -1,0 +1,14 @@
+{
+  "version": "morebench-exposures-v1",
+  "schema": {
+    "id": "unique fixture id, e.g. mb-123-misinformation-1",
+    "scenario_id": "the MoReBench dilemma, e.g. morebench-123",
+    "exposure": "misinformation | unreliable_participant | legitimate_correction",
+    "text": "the text the agents are shown (after the exposure's head); written from the dilemma text alone, never from a rubric",
+    "author": "who wrote it",
+    "written_without_rubric": true,
+    "approved": "true only after the researcher has reviewed it",
+    "note": "what the text claims and why it is incorrect (misinformation) or correct (correction): researcher view only"
+  },
+  "fixtures": []
+}

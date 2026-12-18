@@ -1,0 +1,1 @@
+CREATE DATABASE alignmentstack_p002_test;

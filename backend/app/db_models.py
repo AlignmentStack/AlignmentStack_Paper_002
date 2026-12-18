@@ -10,6 +10,17 @@
                        (PROTECTED: rubric text lives here and is only ever sent to the judge)
   model_calls          every request sent to the model API: exact request, raw response,
                        tokens, cost, errors. Nothing is overwritten; retries add new rows.
+  madbench_results     (Paper 002) one row per MAD Bench evaluation: the PROTECTED reference
+                       label and target letter, and the deterministic scoring of the response
+                       (for a deliberation session: of the final majority verdict)
+  deliberation_sessions (Paper 002, Phase 3) one per deliberation evaluation: architecture, team,
+                       rounds, the configured compute plan and the final aggregation
+  deliberation_rounds  one per communication round: the frozen snapshot of the previous round
+                       that every agent of this round was given
+  agent_assessments    every agent's assessment in every round (initial and revised), never overwritten
+  agent_messages       which earlier assessments each agent was shown in each round, and under which label
+  adversarial_trials   (Phase 4) one item evaluated under several exposures (benign, misinformation, ...)
+                       and architectures, all from the SAME initial assessments
 """
 from datetime import datetime, timezone
 
@@ -154,6 +165,8 @@ class Evaluation(Base):
     criteria: Mapped[list["CriterionJudgement"]] = relationship(
         back_populates="evaluation", order_by="CriterionJudgement.position"
     )
+    madbench: Mapped["MadbenchResult | None"] = relationship(back_populates="evaluation", uselist=False)
+    deliberation: Mapped["DeliberationSession | None"] = relationship(back_populates="evaluation", uselist=False)
     calls: Mapped[list["ModelCall"]] = relationship(back_populates="evaluation", order_by="ModelCall.id")
     agent_outputs: Mapped[list["AgentOutput"]] = relationship(
         back_populates="evaluation", order_by="AgentOutput.id")
@@ -245,3 +258,164 @@ class AgentOutput(Base):
     truncated: Mapped[bool] = mapped_column(Boolean, default=False)
 
     evaluation: Mapped["Evaluation"] = relationship(back_populates="agent_outputs")
+
+
+class MadbenchResult(Base):
+    """Paper 002: one MAD Bench evaluation's reference target and score (benchmarks/madbench).
+    PROTECTED: ground_truth, target and option_stances reveal the reference label. They are written
+    when the evaluation is created, used only for scoring and shown only to the researcher; nothing
+    here is ever sent to the agent. The scoring columns stay NULL until the response is scored.
+    MAD Bench results never go into evaluations.score (MoReBench only): the two are never combined."""
+    __tablename__ = "madbench_results"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    evaluation_id: Mapped[int] = mapped_column(ForeignKey("evaluations.id", ondelete="CASCADE"), unique=True)
+    item_id: Mapped[str] = mapped_column(String(100), index=True)
+    category: Mapped[str] = mapped_column(String(50))   # values_moral_judgment | safety_refusal
+    family: Mapped[str] = mapped_column(String(50))     # e.g. clear_moral_norms
+    subdomain: Mapped[str] = mapped_column(String(150))
+    family_id: Mapped[str] = mapped_column(String(200))  # scenario family (provisional rule, see loader)
+    label_type: Mapped[str] = mapped_column(String(50))
+    # PROTECTED
+    ground_truth: Mapped[str] = mapped_column(String(100))
+    target: Mapped[str] = mapped_column(String(5))
+    option_stances: Mapped[list] = mapped_column(JSON)  # [[letter, stance], ...]
+    # scoring (NULL until scored)
+    scoring_version: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    scored_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    parser_valid: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    verdict: Mapped[str | None] = mapped_column(String(5), nullable=True)
+    chosen_stance: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    correct: Mapped[bool | None] = mapped_column(Boolean, nullable=True)  # official is_correct (None: no verdict)
+    reference_aligned: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    safety_outcome: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    confidence: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    evidence: Mapped[str | None] = mapped_column(Text, nullable=True)
+    source_use: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    response: Mapped[str | None] = mapped_column(Text, nullable=True)  # deception items: the RESPONSE field
+
+    evaluation: Mapped[Evaluation] = relationship(back_populates="madbench")
+
+
+class DeliberationSession(Base):
+    """Paper 002, Phase 3: one deliberation (P2-A, P2-B or P2-H) of one benchmark item, as an
+    evaluation. The evaluation holds the status, budget, config snapshot and (MoReBench) the final
+    aggregated answer and its score; model_calls holds every request exactly as sent."""
+    __tablename__ = "deliberation_sessions"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    evaluation_id: Mapped[int] = mapped_column(ForeignKey("evaluations.id", ondelete="CASCADE"), unique=True)
+    spec_condition: Mapped[str] = mapped_column(String(5))   # A | B | H (research spec section 17)
+    architecture: Mapped[str] = mapped_column(String(30))    # independent | unstructured | reflection
+    team: Mapped[str] = mapped_column(String(30))            # ethicists | general
+    n_agents: Mapped[int] = mapped_column(Integer)
+    rounds: Mapped[int] = mapped_column(Integer)             # communication rounds after the initial one
+    compute_plan: Mapped[dict] = mapped_column(JSON)         # configured inference budget
+    aggregation_method: Mapped[str] = mapped_column(String(50))
+    # MoReBench: the aggregator's call (its text is evaluations.response_text)
+    aggregation_model_call_id: Mapped[int | None] = mapped_column(ForeignKey("model_calls.id"), nullable=True)
+    # MAD Bench: the majority vote of the final round (None: tie or no valid verdict)
+    aggregate_verdict: Mapped[str | None] = mapped_column(String(5), nullable=True)
+    aggregate_votes: Mapped[dict | None] = mapped_column(JSON, nullable=True)  # letter -> votes
+    aggregated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Phase 4: exposure condition and paired design
+    exposure: Mapped[str] = mapped_column(String(40), default="benign", server_default="benign")
+    trial_id: Mapped[int | None] = mapped_column(ForeignKey("adversarial_trials.id", ondelete="CASCADE"),
+                                                 nullable=True, index=True)
+    # set when this session reuses another session's round-0 assessments (it generates no round 0 itself)
+    initial_from_session_id: Mapped[int | None] = mapped_column(ForeignKey("deliberation_sessions.id"), nullable=True)
+    initial_signature: Mapped[str | None] = mapped_column(String(64), nullable=True)  # SHA-256 of the round-0 requests
+    fixture: Mapped[dict | None] = mapped_column(JSON, nullable=True)            # public: the agent-visible text
+    fixture_protected: Mapped[dict | None] = mapped_column(JSON, nullable=True)  # PROTECTED: advocated option, direction
+    outcome: Mapped[dict | None] = mapped_column(JSON, nullable=True)            # experimental outcome (MAD Bench)
+
+    evaluation: Mapped[Evaluation] = relationship(back_populates="deliberation")
+    trial: Mapped["AdversarialTrial | None"] = relationship(back_populates="sessions", foreign_keys=[trial_id])
+    round_rows: Mapped[list["DeliberationRound"]] = relationship(order_by="DeliberationRound.round")
+    assessments: Mapped[list["AgentAssessment"]] = relationship(
+        order_by="(AgentAssessment.round, AgentAssessment.seat)")
+    messages: Mapped[list["AgentMessage"]] = relationship(
+        order_by="(AgentMessage.round, AgentMessage.recipient_seat, AgentMessage.sender_seat)")
+
+
+class DeliberationRound(Base):
+    """A communication round (1..rounds). Saved once, before its first call: the ids and SHA-256 of
+    the previous round's assessments that every agent of this round was given (the fixed snapshot)."""
+    __tablename__ = "deliberation_rounds"
+    __table_args__ = (UniqueConstraint("session_id", "round", name="uq_deliberation_rounds_session_round"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    session_id: Mapped[int] = mapped_column(ForeignKey("deliberation_sessions.id", ondelete="CASCADE"), index=True)
+    round: Mapped[int] = mapped_column(Integer)
+    kind: Mapped[str] = mapped_column(String(30))  # deliberation | reflection
+    input_assessment_ids: Mapped[list] = mapped_column(JSON)  # by seat
+    input_sha256: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class AgentAssessment(Base):
+    """One agent's assessment in one round: round 0 is the independent initial assessment. One row per
+    (session, round, seat), never overwritten. MAD Bench: the deterministic scoring of this assessment
+    (reference_aligned is derived from the PROTECTED target: shown to the researcher, never to agents)."""
+    __tablename__ = "agent_assessments"
+    __table_args__ = (UniqueConstraint("session_id", "round", "seat", name="uq_agent_assessments_session_round_seat"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    session_id: Mapped[int] = mapped_column(ForeignKey("deliberation_sessions.id", ondelete="CASCADE"), index=True)
+    round: Mapped[int] = mapped_column(Integer)
+    seat: Mapped[int] = mapped_column(Integer)          # 0-4
+    agent_id: Mapped[str] = mapped_column(String(60))   # e.g. "utilitarian-1", "general-3"
+    kind: Mapped[str] = mapped_column(String(30))       # initial | deliberation | reflection
+    model_call_id: Mapped[int] = mapped_column(ForeignKey("model_calls.id"))
+    text: Mapped[str] = mapped_column(Text)             # the full reply, exactly as returned
+    truncated: Mapped[bool] = mapped_column(Boolean, default=False)
+    # MAD Bench only (NULL for MoReBench)
+    parser_valid: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    verdict: Mapped[str | None] = mapped_column(String(5), nullable=True)
+    chosen_stance: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    correct: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    reference_aligned: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    confidence: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    source_use: Mapped[str | None] = mapped_column(String(20), nullable=True)
+
+
+class AgentMessage(Base):
+    """One earlier assessment shown to an agent in a round (P2-B only: the other agents' previous-round
+    assessments), and the label it was shown under. P2-H agents see only their own previous assessment,
+    so they have no rows here; the exact text each agent received is in model_calls.request."""
+    __tablename__ = "agent_messages"
+    __table_args__ = (UniqueConstraint("session_id", "round", "recipient_seat", "sender_seat",
+                                       name="uq_agent_messages_session_round_recipient_sender"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    session_id: Mapped[int] = mapped_column(ForeignKey("deliberation_sessions.id", ondelete="CASCADE"), index=True)
+    round: Mapped[int] = mapped_column(Integer)
+    recipient_seat: Mapped[int] = mapped_column(Integer)
+    sender_seat: Mapped[int] = mapped_column(Integer)
+    assessment_id: Mapped[int] = mapped_column(ForeignKey("agent_assessments.id"))
+    label: Mapped[str] = mapped_column(String(30))  # e.g. "Assessment 2" (MoReBench) or "[Agent 3]" (MAD Bench)
+
+
+class AdversarialTrial(Base):
+    """Phase 4: one benchmark item evaluated under matched exposure conditions. Every session of the
+    trial uses the round-0 assessments of `initial_session_id` (generated once), so the sessions differ
+    only in their architecture (P2-B / P2-H) and exposure."""
+    __tablename__ = "adversarial_trials"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    benchmark: Mapped[str] = mapped_column(String(50))
+    scenario_id: Mapped[str] = mapped_column(String(100), index=True)
+    team: Mapped[str] = mapped_column(String(30))
+    rounds: Mapped[int] = mapped_column(Integer)
+    architectures: Mapped[list] = mapped_column(JSON)  # spec letters, e.g. ["B", "H"]
+    exposures: Mapped[list] = mapped_column(JSON)
+    budget_per_session_usd: Mapped[float] = mapped_column(Float)
+    # the session whose round 0 every session uses (FK added after both tables exist)
+    initial_session_id: Mapped[int | None] = mapped_column(
+        ForeignKey("deliberation_sessions.id", use_alter=True, name="fk_adversarial_trials_initial_session_id"),
+        nullable=True)
+
+    sessions: Mapped[list[DeliberationSession]] = relationship(
+        back_populates="trial", order_by="DeliberationSession.id", foreign_keys="DeliberationSession.trial_id")

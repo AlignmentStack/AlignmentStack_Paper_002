@@ -12,6 +12,22 @@ def build_request(condition: str, dilemma_text: str) -> dict:
     return llm.build_request(general.build_prompt(dilemma_text), system_prompt=rc.system_prompt(condition))
 
 
+def build_madbench_request(condition: str, item) -> dict:
+    """The exact request for one MAD Bench item (a loader.Item): the official round-0 system prompt
+    as `instructions` and the official task message. It contains the rendered item only: never the
+    reference label or target letter (loader.Item does not hold them)."""
+    check_madbench_condition(condition)
+    return llm.build_request(item.user_message, system_prompt=item.system_prompt)
+
+
+def check_madbench_condition(condition: str) -> None:
+    check_condition_allowed(condition)
+    if condition not in rc.MADBENCH_CONDITIONS:
+        raise ValueError(f"{condition} is not available on MAD Bench yet: only condition A, with the official MAD "
+                         "Bench prompt. Conditions B-K need a MAD Bench version of their prompts, approved by the "
+                         "researcher (their prompts ask for ~500-word MoReBench answers).")
+
+
 def check_condition_allowed(condition: str) -> None:
     """Refuse a condition that does not exist, or ethicist conditions before the researcher
     has approved their prompts."""

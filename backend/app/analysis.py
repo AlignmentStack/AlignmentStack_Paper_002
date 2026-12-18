@@ -451,6 +451,7 @@ def measured_costs(session: Session) -> dict[str, dict]:
     base = (select(Evaluation.condition, func.count(func.distinct(Evaluation.id)), direct_cost)
             .join(ModelCall, ModelCall.evaluation_id == Evaluation.id)
             .where(Evaluation.status == COMPLETED, Evaluation.source_evaluation_id.is_(None),
+                   Evaluation.benchmark == "morebench",  # Paper 002: MAD Bench costs are not MoReBench costs
                    Evaluation.git_commit != MOCK_GIT_COMMIT).group_by(Evaluation.condition))
     answers = {c: (n, cost) for c, n, cost in session.execute(base.where(ModelCall.purpose != "judge")).all()}
     judges = {c: (n, cost) for c, n, cost in session.execute(base.where(ModelCall.purpose == "judge")).all()}

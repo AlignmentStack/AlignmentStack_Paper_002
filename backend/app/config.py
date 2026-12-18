@@ -9,8 +9,26 @@ load_dotenv(REPO_ROOT / ".env")
 
 DATABASE_URL = os.getenv(
     "DATABASE_URL",
-    "postgresql+psycopg://alignmentstack:alignmentstack@localhost:5432/alignmentstack",
+    "postgresql+psycopg://alignmentstack:alignmentstack@localhost:5433/alignmentstack_p002",
 )
+
+# Paper 002 must never write to Paper 001's databases ("alignmentstack", "alignmentstack_test"),
+# which run on the same machine. Only these two database names are accepted.
+PAPER_002_DATABASES = ("alignmentstack_p002", "alignmentstack_p002_test")
+
+
+def database_name(url: str) -> str:
+    from sqlalchemy.engine import make_url
+    return make_url(url).database or ""
+
+
+def check_paper_002_database(url: str) -> str:
+    """Return the URL unchanged, or raise if it does not name a Paper 002 database."""
+    name = database_name(url)
+    if name not in PAPER_002_DATABASES:
+        raise RuntimeError(f"Refusing to use database {name!r}: Paper 002 only uses {PAPER_002_DATABASES} "
+                           "(Paper 001's databases must never be touched). Check DATABASE_URL in .env.")
+    return url
 DATA_DIR = Path(os.getenv("DATA_DIR", REPO_ROOT / "data"))
 
 
