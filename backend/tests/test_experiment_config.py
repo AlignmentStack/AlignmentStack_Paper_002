@@ -447,3 +447,14 @@ def test_the_approvals_of_2026_12_19():
     for version in (rc.P2C_PROMPT_VERSION, rc.P2D_PROMPT_VERSION, rc.P2_MOREBENCH_ROUND_PROMPT_VERSION,
                     rc.MADBENCH_ETHICIST_PROMPT_VERSION, rc.EXPOSURE_FIXTURES_VERSION, rc.P2_COMPUTE_MATCHING_VERSION):
         assert not version.endswith("-draft")
+
+
+def test_the_morebench_estimate_counts_the_aggregation_once(db, mini_csv, approve_all):
+    """Regression (fixed in Phase 11): the plan already includes the aggregation call; the estimate added it again."""
+    with db() as s:
+        est = trials.estimate(s, "morebench", "morebench-000", "ethicists", 4, ["A", "B", "F"], ["benign"],
+                              path=mini_csv)
+    for r in est["sessions"]:
+        plan = rc.p2_compute_plan("morebench", r["condition"], r["rounds"])
+        assert r["max_answer_calls"] == plan["answer_calls"] - (5 if r["shares_round0"] else 0)
+    assert {r["letter"]: r["max_answer_calls"] for r in est["sessions"]} == {"B": 26, "F": 21, "A": 1}

@@ -279,9 +279,8 @@ def estimate(session: Session, benchmark: str, scenario_id: str, team: str, roun
     for i, row in enumerate(rows):
         p = rc.p2_compute_plan(benchmark, row["condition"], row["rounds"])
         shared = i > 0  # round 0 is generated once, by the first session
-        stages = [s for s in p["stages"] if not (shared and s["stage"] == "initial")]
-        if benchmark == "morebench":
-            stages.append({"stage": "aggregation", "calls": 1})
+        stages = [s for s in p["stages"] if not (shared and s["stage"] == "initial")]  # the plan includes the
+        # MoReBench aggregation call (a Phase 9 version added it a second time: fixed in Phase 11)
         calls = sum(s["calls"] for s in stages)
         ceiling = calls * per_call_ceiling
         typical = 0.0

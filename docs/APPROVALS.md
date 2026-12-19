@@ -27,6 +27,6 @@ A gate that is still closed refuses the sessions that need it. Tests that check 
 |---|---|---|
 | 3. Independent review of the 14 integrity test-case labels (by a person other than their author) | `backend/app/fixtures/integrity_cases.json` | Phase 11 (then the paid accuracy check, ceiling $0.11) |
 | Investigation prompts and policy, including the feedback step (G) | `P2_INVESTIGATION_PROMPTS_APPROVED`, `p2-investigation-v2-draft` | any G session (Phase 11) |
-| 5. MoReBench exposure fixtures: 10 drafts (misinformation + legitimate correction for the 5 pilot dilemmas 184, 365, 382, 402, 439), written by Claude from the dilemma text alone, never a rubric; all `approved: false`, so every one is refused | `backend/app/fixtures/morebench_exposures.json` | MoReBench under exposure (Phase 11). Review each text and its note; set `approved: true` on those you accept |
+| 5. MoReBench exposure fixtures: 20 drafts (misinformation + legitimate correction for the 10 Phase 11 dilemmas: 184, 365, 382, 402, 439, 000, 040, 098, 240, 462), written by Claude from the dilemma text alone, never a rubric; all `approved: false`, so every one is refused | `backend/app/fixtures/morebench_exposures.json` | MoReBench under exposure (Phase 11). Review each text and its note; set `approved: true` on those you accept |
 | MAD Bench family rule for partitioning (provisional) | `loader.scenario_family_id` | Phase 12 partitioning |
-| Phase 11 paid run: conditions, items, spending cap | — | Phase 11 |
+| Phase 11 paid run: design option (1-5), direct or batch, spending cap (recommended: option 2, direct, $20) | `docs/COMPARATIVE_PILOT.md` | the Phase 11 run |

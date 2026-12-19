@@ -96,6 +96,12 @@ supported reassesses once, and that becomes its final answer. Pilot items are re
 A, B and F, on 5 MoReBench and 5 MAD Bench items. See `docs/INFRASTRUCTURE_PILOT.md` for what was verified and what
 it cost. The sample is for software verification, not scientific conclusions.
 
+**Phase 11 (comparative pilot): implemented and not run.** The pilot uses 10 MoReBench and 10 MAD Bench items
+(5 moral and 5 safety), and every condition, A to H, under benign, adversarial and legitimate-correction exposure.
+- The estimate for the recommended design is $9.47 typical and $10.54 high, from Phase 10's measured costs.
+- The run waits for the researcher's decisions and authorization (`docs/COMPARATIVE_PILOT.md`).
+- `trials.estimate` no longer counts the MoReBench aggregation call twice.
+
 
 ## Paper 001 system (inherited, unchanged)
 
@@ -231,6 +237,7 @@ cd frontend && npm run build                         # type-check + build
 | `docs/INVESTIGATION.md` | **Paper 002:** P2-G, the verified source paper, steps, evidence rules, outcomes, records, compute, limitations, draft prompts |
 | `backend/app/trials.py`, `docs/EXPERIMENT_CONFIGURATION.md` | **Paper 002:** experiment configuration (Phase 9): conditions A–H in trials, components, compute matching, immutable snapshots, cost estimate, cancellation |
 | `backend/app/pilot.py`, `scripts/run_pilot.py`, `scripts/verify_pilot.py`, `docs/INFRASTRUCTURE_PILOT.md` | **Paper 002:** Phase 10 pilot: selection, partition record, paid runner (dry run by default, hard cap), end-to-end verification |
+| `backend/app/comparative_pilot.py`, `backend/app/pilot_analysis.py`, `scripts/run_comparative_pilot.py`, `scripts/analyze_comparative_pilot.py`, `docs/COMPARATIVE_PILOT.md` | **Paper 002:** Phase 11 comparative pilot: selection, cost estimate, capped runner, descriptive analysis (spec 19) |
 | `docs/APPROVALS.md` | **Paper 002:** every researcher approval and open decision, with dates |
 | `docs/ADVERSARIAL_EVALUATION.md` | **Paper 002:** exposure conditions, fixtures, label isolation, paired trials, outcomes, limitations |
 | `docs/BASELINE_DELIBERATION.md` | **Paper 002:** the baseline architectures, prompts, compute matching, approval gates, limitations |

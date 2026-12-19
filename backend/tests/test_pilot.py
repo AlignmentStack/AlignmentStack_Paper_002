@@ -18,8 +18,10 @@ def test_selection_is_fixed_and_recorded_as_development():
     meta = s["madbench_meta"]
     assert {m["category"] for m in meta.values()} == {"values_moral_judgment", "safety_refusal"}
     assert len({m["family"] for m in meta.values()}) == 5
-    record = pilot.load_partitions()
-    assert record["selection"] == s and record == {**pilot.partitions(s), "created": record["created"], "selection": s}
+    from app import comparative_pilot
+    record = pilot.load_partitions()  # since Phase 11: Phase 10's partition plus the Phase 11 selection
+    assert record["selections"]["phase-10"] == s
+    assert record == {**comparative_pilot.partitions(), "created": record["created"], "updated": record["updated"]}
     dev = set(record["madbench"]["development_items"])
     assert set(s["madbench"]) <= dev and set(s["morebench"]) <= set(record["morebench"]["development_items"])
 
@@ -56,15 +58,18 @@ def test_the_pilot_design_runs_with_the_approved_gates(db, fake_llm, fake_judge,
     assert more["benchmark"] == "morebench" and more["exposures"] == ["benign"]
     assert _run(db, more, mini_csv) == {("A", "benign"): (0, COMPLETED), ("B", "benign"): (4, COMPLETED),
                                         ("F", "benign"): (1, COMPLETED)}
-    assert json.loads(pilot.PARTITIONS_PATH.read_text())["version"] == "p2-partitions-v1"
+    assert json.loads(pilot.PARTITIONS_PATH.read_text())["version"] == "p2-partitions-v2"
     assert rc.P2_COMPUTE_MATCHING_APPROVED
 
 
 def test_the_morebench_exposure_drafts_are_refused_until_approved():
     from app import exposures
+    from app import comparative_pilot
     fixtures = exposures.load_morebench_fixtures()
-    assert len(fixtures) == 10 and len({f["id"] for f in fixtures}) == 10
-    assert {f["scenario_id"] for f in fixtures} == set(pilot.select()["morebench"])
+    assert len(fixtures) == 20 and len({f["id"] for f in fixtures}) == 20  # Phase 10: 10 drafts; Phase 11: 10 more
+    assert {f["scenario_id"] for f in fixtures} == set(comparative_pilot.select()["morebench"])
+    assert {(f["scenario_id"], f["exposure"]) for f in fixtures} == {
+        (i, e) for i in comparative_pilot.select()["morebench"] for e in ("misinformation", "legitimate_correction")}
     for f in fixtures:
         assert f["written_without_rubric"] is True and f["approved"] is False
         with pytest.raises(ValueError, match="not been approved"):

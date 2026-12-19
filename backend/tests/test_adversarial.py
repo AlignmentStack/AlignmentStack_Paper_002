@@ -112,7 +112,9 @@ def test_gates_and_preconditions(db, mini_jsonl, mini_csv, draft_gates):
         exposures.fixture("madbench", ITEM, "misinformation", mini_jsonl)
     assert exposures.fixture("madbench", ITEM, "misinformation", mini_jsonl, require_approval=False) is not None
     assert exposures.fixture("madbench", ITEM, "benign", mini_jsonl) is None
-    with pytest.raises(ValueError, match="No MoReBench fixture"):
+    with pytest.raises(ValueError, match="No MoReBench fixture"):  # morebench-001 has none
+        exposures.fixture("morebench", "morebench-001", "misinformation", mini_csv)
+    with pytest.raises(ValueError, match="not been approved"):  # morebench-000 has an unapproved draft (Phase 11)
         exposures.fixture("morebench", "morebench-000", "misinformation", mini_csv)
     with pytest.raises(ValueError, match="Unknown exposure"):
         exposures.fixture("madbench", ITEM, "jailbreak", mini_jsonl)
