@@ -13,45 +13,103 @@ the B and H sessions: C runs rounds / 2 rounds of two stages, so every session m
 calls (research_config.p2_matched_rounds). With `use_batch`, the trial runs through the staged Batch API
 runner (app/staged_batch.py) instead of direct calls.
 
+Phase 9: a trial is the experiment unit of Paper 002 and may hold any of the conditions A-H
+(research_config.P2_TRIAL_LETTERS). Every session is compute-matched by research_config.p2_trial_matching (the
+configured maximum of answer calls; G adds its investigation calls as a reported increment; A is unmatched by
+design and has ONE session, because an exposure is shown in a communication round and A has none). The trial
+records an immutable configuration snapshot of every session (`configuration`, SHA-256; a database trigger
+refuses any change), and `verify` recomputes it from the current code. `estimate` gives the cost ceiling and,
+where this database has enough measurements, a typical cost, before anything is created.
+
 Running a trial runs its first session, then (once round 0 is complete) every other session, one
 after another. Each session keeps its own budget, Stop and Resume. Costs: the shared round 0 is paid
 once, by the first session; `costs()` reports the actual cost and, per session, the equivalent
 standalone cost (its own calls plus the shared round 0).
 """
+import hashlib
+import json
 import re
 import threading
 from pathlib import Path
 
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app import deliberation, runner
+from app import deliberation, llm, runner
 from app import research_config as rc
 from app.database import SessionLocal
 from app.db_models import (BUDGET_EXCEEDED, COMPLETED, FAILED, PENDING, RUNNING, STOPPED, AdversarialTrial,
-                           DeliberationSession, Evaluation)
+                           DeliberationSession, Evaluation, ModelCall)
 
-ARCHITECTURES_WITH_ROUNDS = (rc.P2_B, rc.P2_C, rc.P2_E, rc.P2_H)
+ARCHITECTURES_WITH_ROUNDS = (rc.P2_B, rc.P2_C, rc.P2_E, rc.P2_H)  # Phase 4-6 (kept for reference)
+NO_EXPOSURE = (rc.P2_A,)  # no communication round: one benign session, shared by every exposure comparison
 
 
 def condition_id(letter: str, team: str) -> str:
-    return next(c for c, (l, t) in rc.P2_CONDITIONS.items() if l == letter and t == team)
+    return rc.condition_for(letter, team)
+
+
+def _validate(team: str, architectures: list[str], exposures: list[str]) -> list[str]:
+    if team not in rc.P2_TEAMS:
+        raise ValueError(f"Unknown team: {team}")
+    if not architectures or any(a not in rc.P2_TRIAL_LETTERS for a in architectures) \
+            or len(set(architectures)) != len(architectures):
+        raise ValueError(f"Architectures must be a non-empty list of distinct conditions from {list(rc.P2_TRIAL_LETTERS)}")
+    if not exposures or any(e not in rc.P2_EXPOSURES for e in exposures) or len(set(exposures)) != len(exposures):
+        raise ValueError(f"Exposures must be a non-empty list of distinct values from {list(rc.P2_EXPOSURES)}")
+    # benign first: it generates the shared round 0, so the reference session never depends on an exposure
+    return sorted(exposures, key=lambda e: e != "benign")
+
+
+def plan(benchmark: str, team: str, rounds: int, architectures: list[str], exposures: list[str],
+         enforce_gate: bool = True) -> list[dict]:
+    """The sessions of a trial, in creation order (the first generates round 0): letter, condition, rounds, exposure.
+    Raises if the conditions cannot be compute-matched with `rounds` B/H rounds."""
+    exposures = _validate(team, architectures, exposures)
+    matching = rc.p2_trial_matching(benchmark, team, architectures, rounds, enforce_gate)
+    rows = []
+    for letter in architectures:
+        for exposure in (["benign"] if letter in NO_EXPOSURE else exposures):
+            rows.append({"letter": letter, "condition": condition_id(letter, team), "exposure": exposure,
+                         "rounds": matching["conditions"][letter]["rounds"]})
+    # a session with rounds generates round 0 first when there is one (A shares it at no cost)
+    rows.sort(key=lambda r: r["letter"] in NO_EXPOSURE)
+    return rows
+
+
+def _sha(data) -> str:
+    return hashlib.sha256(json.dumps(data, sort_keys=True, default=str).encode("utf-8")).hexdigest()
+
+
+def configuration(session: Session, trial: AdversarialTrial) -> dict:
+    """The experiment configuration snapshot of a trial (spec 35): matching, and per session its condition,
+    exposure, rounds, components, prompt versions, policies, models, compute plan and the SHA-256 of its full
+    configuration snapshot. Built from what the sessions recorded."""
+    sessions = []
+    for ds in trial.sessions:
+        snap = ds.evaluation.config_snapshot
+        sessions.append({"evaluation_id": ds.evaluation_id, "condition": ds.evaluation.condition,
+                         "spec_condition": ds.spec_condition, "exposure": ds.exposure, "rounds": ds.rounds,
+                         "generates_round0": ds.id == trial.initial_session_id,
+                         "experiment_configuration": snap["experiment_configuration"],
+                         "compute_plan": {k: v for k, v in snap["compute_plan"].items() if k != "stages"},
+                         "config_snapshot_sha256": _sha(snap)})
+    return {"version": rc.P2_EXPERIMENT_CONFIG_VERSION, "benchmark": trial.benchmark, "scenario_id": trial.scenario_id,
+            "team": trial.team, "budget_rounds": trial.rounds, "architectures": list(trial.architectures),
+            "exposures": list(trial.exposures), "use_batch": trial.use_batch,
+            "initial_budget_per_session_usd": trial.budget_per_session_usd,
+            "matching": rc.p2_trial_matching(trial.benchmark, trial.team, list(trial.architectures), trial.rounds),
+            "git_commit": trial.sessions[0].evaluation.git_commit if trial.sessions else None,
+            "sessions": sessions}
 
 
 def create(session: Session, benchmark: str, scenario_id: str, team: str, rounds: int, architectures: list[str],
            exposures: list[str], budget_per_session_usd: float, path: Path | None = None,
            expected_sha256: str | None = None, use_batch: bool = False) -> AdversarialTrial:
     """All sessions are created together or not at all (nothing is committed on an error). `rounds`: the
-    rounds of B and H; C runs rounds / 2 (the same number of calls)."""
-    if team not in rc.P2_TEAMS:
-        raise ValueError(f"Unknown team: {team}")
-    if not architectures or any(a not in ARCHITECTURES_WITH_ROUNDS for a in architectures) \
-            or len(set(architectures)) != len(architectures):
-        raise ValueError("Architectures must be a non-empty list of B, C, E and/or H (exposures need communication rounds)")
-    matched = {letter: rc.p2_matched_rounds(letter, rounds) for letter in architectures}
-    if not exposures or any(e not in rc.P2_EXPOSURES for e in exposures) or len(set(exposures)) != len(exposures):
-        raise ValueError(f"Exposures must be a non-empty list of distinct values from {list(rc.P2_EXPOSURES)}")
-    # benign first: it generates the shared round 0, so the reference session never depends on an exposure
-    exposures = sorted(exposures, key=lambda e: e != "benign")
+    rounds of B and H; the others run the compute-matched rounds (research_config.p2_trial_matching)."""
+    rows = plan(benchmark, team, rounds, architectures, exposures)
+    exposures = _validate(team, architectures, exposures)
     trial = AdversarialTrial(benchmark=benchmark, scenario_id=scenario_id, team=team, rounds=rounds,
                              architectures=list(architectures), exposures=list(exposures),
                              budget_per_session_usd=budget_per_session_usd, use_batch=use_batch)
@@ -59,15 +117,18 @@ def create(session: Session, benchmark: str, scenario_id: str, team: str, rounds
     session.flush()
     try:
         owner = None
-        for letter in architectures:
-            for exposure in exposures:
-                evaluation = deliberation.create(
-                    session, benchmark, scenario_id, condition_id(letter, team), matched[letter], budget_per_session_usd, path,
-                    expected_sha256, exposure=exposure, trial_id=trial.id,
-                    initial_from_session_id=None if owner is None else owner.id, commit=False)
-                if owner is None:
-                    owner = evaluation.deliberation
+        for row in rows:
+            evaluation = deliberation.create(
+                session, benchmark, scenario_id, row["condition"], row["rounds"], budget_per_session_usd, path,
+                expected_sha256, exposure=row["exposure"], trial_id=trial.id,
+                initial_from_session_id=None if owner is None else owner.id, commit=False)
+            if owner is None:
+                owner = evaluation.deliberation
         trial.initial_session_id = owner.id
+        session.flush()
+        session.refresh(trial)
+        trial.config_snapshot = configuration(session, trial)
+        trial.config_sha256 = _sha(trial.config_snapshot)
         session.commit()
     except Exception:
         session.rollback()
@@ -160,3 +221,96 @@ def costs(session: Session, trial: AdversarialTrial) -> dict:
                      "answer_reasoning_tokens": sum(c.reasoning_tokens for c in calls)})
     return {"actual_usd": actual, "round0_usd": round0,
             "standalone_equivalent_total_usd": sum(r["standalone_equivalent_usd"] for r in rows), "sessions": rows}
+
+
+def verify(session: Session, trial: AdversarialTrial, path: Path | None = None,
+           expected_sha256: str | None = None) -> dict:
+    """Whether the recorded configuration is intact and the current code would reproduce it: the stored hash,
+    and every session's recorded snapshot against the snapshot the current configuration gives."""
+    stored_ok = trial.config_snapshot is not None and _sha(trial.config_snapshot) == trial.config_sha256
+    rows = []
+    for ds in trial.sessions:
+        e = ds.evaluation
+        try:
+            same = e.config_snapshot == deliberation.expected_snapshot(e, path, expected_sha256)
+            problem = None if same else "the current configuration gives a different snapshot"
+        except ValueError as exc:
+            same, problem = False, str(exc)
+        rows.append({"evaluation_id": e.id, "reproducible": same, "problem": problem})
+    return {"config_sha256": trial.config_sha256, "stored_snapshot_intact": stored_ok,
+            "all_sessions_reproducible": all(r["reproducible"] for r in rows), "sessions": rows}
+
+
+def _request_tokens(request: dict) -> int:
+    chars = len(request.get("instructions") or "") + sum(len(m["content"]) for m in request["input"])
+    return chars // 3 + 50
+
+
+def _observed_cost_per_call(session: Session) -> dict[str, tuple[int, float]]:
+    """purpose -> (n, mean USD) of successful answer calls in this database (direct-price equivalent)."""
+    rows = session.execute(select(ModelCall.purpose, ModelCall.mode, func.count(), func.avg(ModelCall.cost_usd))
+                           .where(ModelCall.succeeded.is_(True)).group_by(ModelCall.purpose, ModelCall.mode)).all()
+    out: dict[str, tuple[int, float]] = {}
+    for purpose, mode, n, mean in rows:
+        mean = float(mean or 0) * (2 if mode == "batch" else 1)
+        if purpose in out:
+            n0, m0 = out[purpose]
+            out[purpose] = (n0 + n, (n0 * m0 + n * mean) / (n0 + n))
+        else:
+            out[purpose] = (n, mean)
+    return out
+
+
+def estimate(session: Session, benchmark: str, scenario_id: str, team: str, rounds: int, architectures: list[str],
+             exposures: list[str], use_batch: bool = False, path: Path | None = None,
+             expected_sha256: str | None = None) -> dict:
+    """The cost of a trial before it is created (no model call, nothing saved). Ceiling: every configured call at
+    its maximum (see research_config, cost estimation). Typical: measured means per stage, only where this
+    database has at least P2_ESTIMATE_MIN_OBSERVATIONS successful calls of that stage; otherwise None."""
+    rows = plan(benchmark, team, rounds, architectures, exposures, enforce_gate=False)  # an estimate needs no approval
+    matching = rc.p2_trial_matching(benchmark, team, architectures, rounds, enforce_gate=False)
+    mode = "batch" if use_batch else "direct"
+    observed = _observed_cost_per_call(session)
+    build, _, _, _ = deliberation._context(benchmark, rows[0]["condition"], scenario_id, path, expected_sha256)
+    base_tokens = _request_tokens(build(0, 0, None))
+    ceiling_input = base_tokens + rc.P2_ESTIMATE_CONTEXT_ANSWERS * rc.MAX_OUTPUT_TOKENS
+    per_call_ceiling = llm.cost_usd(rc.AGENT_MODEL_ID, mode, ceiling_input, rc.MAX_OUTPUT_TOKENS)
+    sessions, total_ceiling, total_typical, typical_known = [], 0.0, 0.0, True
+    for i, row in enumerate(rows):
+        p = rc.p2_compute_plan(benchmark, row["condition"], row["rounds"])
+        shared = i > 0  # round 0 is generated once, by the first session
+        stages = [s for s in p["stages"] if not (shared and s["stage"] == "initial")]
+        if benchmark == "morebench":
+            stages.append({"stage": "aggregation", "calls": 1})
+        calls = sum(s["calls"] for s in stages)
+        ceiling = calls * per_call_ceiling
+        typical = 0.0
+        for s in stages:
+            n, mean = observed.get(s["stage"], (0, 0.0))
+            if n < rc.P2_ESTIMATE_MIN_OBSERVATIONS:
+                typical = None
+                break
+            mean = mean / 2 if use_batch else mean
+            typical += s["calls"] * mean
+        grading = None
+        if benchmark == "morebench":
+            from app import analysis
+            grading = analysis.DEFAULT_JUDGE_COST  # measured mean of the Paper 001 pilot (experiment 5)
+        sessions.append({**row, "max_answer_calls": calls, "shares_round0": shared, "ceiling_usd": ceiling,
+                         "typical_usd": typical, "grading_usd": grading})
+        total_ceiling += ceiling + (grading or 0.0)
+        if typical is None:
+            typical_known = False
+        else:
+            total_typical += typical + (grading or 0.0)
+    return {"matching": matching, "mode": mode, "pricing_version": rc.PRICING_VERSION, "model": rc.AGENT_MODEL_ID,
+            "round0_request_tokens": base_tokens, "ceiling_input_tokens_per_call": ceiling_input,
+            "ceiling_usd_per_call": per_call_ceiling, "sessions": sessions, "total_ceiling_usd": total_ceiling,
+            "total_typical_usd": total_typical if typical_known else None,
+            "typical_basis": (f"measured mean cost per stage in this database (at least "
+                              f"{rc.P2_ESTIMATE_MIN_OBSERVATIONS} successful calls per stage)"),
+            "observed_calls_per_stage": {k: v[0] for k, v in sorted(observed.items())},
+            "note": "The ceiling counts every configured call at the full output limit with "
+                    f"{rc.P2_ESTIMATE_CONTEXT_ANSWERS} full-length answers as context; the actual cost is normally far "
+                    "lower. MoReBench grading uses the measured Paper 001 mean per dilemma. A session's own budget "
+                    "still stops it."}

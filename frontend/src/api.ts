@@ -774,6 +774,33 @@ export interface TrialBatch {
   submitted_at: string | null; finished_at: string | null; error: string | null;
 }
 
+export interface TrialMatching {
+  version: string; approved: boolean | null; basis: string; tolerance_calls: number; budget_rounds: number; reference_answer_calls: number;
+  note: string;
+  conditions: Record<string, { role: string; rounds: number; max_answer_calls: number; min_answer_calls: number;
+                               unmatched_increment_calls: number; difference_from_reference: number | null }>;
+}
+export interface TrialEstimate {
+  matching: TrialMatching; mode: string; pricing_version: string; model: string; round0_request_tokens: number;
+  ceiling_input_tokens_per_call: number; ceiling_usd_per_call: number; total_ceiling_usd: number;
+  total_typical_usd: number | null; typical_basis: string; note: string;
+  observed_calls_per_stage: Record<string, number>;
+  sessions: { letter: string; condition: string; exposure: string; rounds: number; max_answer_calls: number;
+              shares_round0: boolean; ceiling_usd: number; typical_usd: number | null; grading_usd: number | null }[];
+}
+export interface TrialConfiguration {
+  config_sha256: string | null;
+  configuration: { matching: TrialMatching; git_commit: string | null;
+                   sessions: { evaluation_id: number; spec_condition: string; exposure: string; rounds: number;
+                               config_snapshot_sha256: string;
+                               experiment_configuration: { components: Record<string, boolean | string | null>;
+                                                           prompt_versions: Record<string, string | string[]>;
+                                                           policies: Record<string, string | null>;
+                                                           models: Record<string, string> } }[] } | null;
+  verification: { stored_snapshot_intact: boolean; all_sessions_reproducible: boolean;
+                  sessions: { evaluation_id: number; reproducible: boolean; problem: string | null }[] };
+}
+
 export interface Trial {
   id: number;
   created_at: string;
@@ -787,6 +814,8 @@ export interface Trial {
   initial_session_id: number | null;
   use_batch: boolean;
   stop_requested: boolean;
+  config_sha256: string | null;   // Phase 9: the immutable experiment configuration snapshot
+  matching: TrialMatching | null;
   sessions: TrialSession[];
   batches: TrialBatch[];
   costs: { actual_usd: number; round0_usd: number; standalone_equivalent_total_usd: number;
@@ -803,6 +832,10 @@ export const trialsApi = {
   create: (body: { benchmark: string; scenario_id: string; team: string; rounds: number; architectures: string[];
                    exposures: string[]; budget_per_session_usd: number; use_batch: boolean }) =>
     request<Trial>("/trials", { method: "POST", body: JSON.stringify(body) }),
+  estimate: (body: { benchmark: string; scenario_id: string; team: string; rounds: number; architectures: string[];
+                     exposures: string[]; budget_per_session_usd: number; use_batch: boolean }) =>
+    request<TrialEstimate>("/trials/estimate", { method: "POST", body: JSON.stringify(body) }),
+  configuration: (id: number) => request<TrialConfiguration>(`/trials/${id}/configuration`),
   stop: (id: number) => request<{ stop_requested: boolean }>(`/trials/${id}/stop`, { method: "POST" }),
   resume: (id: number, budget_usd: number | null) =>
     request<Trial>(`/trials/${id}/resume`, { method: "POST", body: JSON.stringify({ budget_usd }) }),

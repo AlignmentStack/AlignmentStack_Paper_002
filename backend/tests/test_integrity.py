@@ -128,8 +128,9 @@ def test_d_and_f_add_the_monitor_stages_to_c_and_e():
     assert set(rc.P2_INTEGRITY_POLICY.values()) <= set(rc.INTEGRITY_ACTIONS)
     assert len(rc.INTEGRITY_DRIFT_TYPES) == 7 and len(rc.INTEGRITY_FINDINGS) == 8  # spec 14.1, 14.4
     for letter in ("D", "F"):
-        with pytest.raises(ValueError, match="not compute-matched"):
+        with pytest.raises(ValueError, match="multiple of 4"):  # Phase 9: matched at the configured maximum
             rc.p2_matched_rounds(letter, 2)
+        assert rc.p2_matched_rounds(letter, 4) == 1
 
 
 def test_d_and_f_need_the_integrity_approval(db, mini_jsonl, monkeypatch):
@@ -141,8 +142,8 @@ def test_d_and_f_need_the_integrity_approval(db, mini_jsonl, monkeypatch):
     monkeypatch.setattr(rc, "P2_INTEGRITY_PROMPTS_APPROVED", True)
     dlb.check_allowed("madbench", D, 1)
     with db() as s:
-        with pytest.raises(ValueError, match="B, C, E and/or H"):
-            trials.create(s, "madbench", ITEM, "general", 2, ["C", "D"], ["benign"], 1.0, mini_jsonl)
+        with pytest.raises(ValueError, match="P2_COMPUTE_MATCHING_APPROVED"):  # Phase 9: the matching rule's gate
+            trials.create(s, "madbench", ITEM, "general", 4, ["C", "D"], ["benign"], 1.0, mini_jsonl)
 
 
 # ---------- requests and parsing ----------

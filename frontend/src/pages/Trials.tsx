@@ -2,17 +2,22 @@
 // several exposures (benign, misinformation, unreliable participant, legitimate correction) and architectures
 // (P2-B, P2-H), all from the same five initial assessments. Phase 5: P2-C (structured cross-examination), run
 // with half the rounds so every session makes the same number of calls, and staged Batch API execution. Phase 6:
-// P2-E (P2-C with the persistent objection registry), compute-matched like P2-C.
+// P2-E (P2-C with the persistent objection registry), compute-matched like P2-C. Phase 9: every condition A-H,
+// compute-matched on the configured maximum of calls (A unmatched by design, one session; G = F + investigation),
+// a cost estimate before creation, and the immutable configuration snapshot of each trial.
 import { useCallback, useEffect, useState } from "react";
-import { api, Benchmark, ExposurePreview, MadbenchItem, ScenarioSummary, Trial, trialsApi } from "../api";
+import { api, Benchmark, ExposurePreview, MadbenchItem, ScenarioSummary, Trial, TrialConfiguration, TrialEstimate,
+  trialsApi } from "../api";
 import { go } from "../router";
 import { ExposureBox, OUTCOME_HEADERS, OutcomeCells } from "./Deliberation";
 import { Guard, MadbenchPicker } from "./Legacy";
 
 const usd = (x: number) => `$${x.toFixed(6)}`;
 const ACTIVE = ["pending", "running"];
-const ARCHITECTURES = [["B", "P2-B unstructured deliberation"], ["C", "P2-C structured cross-examination"],
-  ["E", "P2-E cross-examination + objection registry"], ["H", "P2-H independent reflection"]];
+const ARCHITECTURES = [["A", "A independent swarm"], ["B", "B unstructured deliberation"],
+  ["C", "C structured cross-examination"], ["D", "D C + integrity monitor"], ["E", "E C + objection registry"],
+  ["F", "F C + monitor + registry"], ["G1", "G1 F + concern investigation"], ["G2", "G2 F + concern + evidence review"],
+  ["G3", "G3 F + concern + evidence + interrogation"], ["H", "H independent reflection"]];
 
 function toggle(list: string[], value: string): string[] {
   return list.includes(value) ? list.filter((x) => x !== value) : [...list, value];
@@ -35,6 +40,8 @@ export function TrialsPage({ benchmarks, guard, id }: { benchmarks: Benchmark[];
   const [useBatch, setUseBatch] = useState(false);
   const [preview, setPreview] = useState<ExposurePreview | null>(null);
   const [list, setList] = useState<Trial[]>([]);
+  const [estimate, setEstimate] = useState<TrialEstimate | null>(null);
+  const [estimateError, setEstimateError] = useState<string | null>(null);
 
   const refresh = useCallback(() => guard(async () => setList(await trialsApi.list())), [guard]);
   useEffect(() => { refresh(); }, [refresh]);
@@ -60,15 +67,22 @@ export function TrialsPage({ benchmarks, guard, id }: { benchmarks: Benchmark[];
     guard(async () => setPreview(await trialsApi.exposures(benchmarkId, selectedId)));
   }, [guard, benchmarkId, selectedId]);
 
-  const nSessions = architectures.length * exposures.length;
   const blocked = preview?.exposures.filter((e) => exposures.includes(e.exposure) && !e.allowed) ?? [];
-  const callsPerSession = 5 * rounds + (mad ? 0 : 1);  // C: rounds/2 rounds of two stages = the same
-  const twoStage = architectures.filter((a) => a === "C" || a === "E");
-  const oddForC = twoStage.length > 0 && rounds % 2 === 1;
+  const body = { benchmark: benchmarkId, scenario_id: selectedId, team, rounds, architectures, exposures,
+                 budget_per_session_usd: Number(budget), use_batch: useBatch };
+  const bodyKey = JSON.stringify(body);
+  useEffect(() => {  // the compute matching and cost estimate of the trial as configured (nothing is created)
+    if (!selectedId || architectures.length === 0 || exposures.length === 0) { setEstimate(null); return; }
+    let live = true;
+    trialsApi.estimate(JSON.parse(bodyKey))
+      .then((e) => { if (live) { setEstimate(e); setEstimateError(null); } })
+      .catch((err: Error) => { if (live) { setEstimate(null); setEstimateError(err.message); } });
+    return () => { live = false; };
+  }, [bodyKey, selectedId, architectures.length, exposures.length]);
+  const nSessions = estimate?.sessions.length ?? 0;
   const create = () =>
     guard(async () => {
-      const t = await trialsApi.create({ benchmark: benchmarkId, scenario_id: selectedId, team, rounds, architectures,
-        exposures, budget_per_session_usd: Number(budget), use_batch: useBatch });
+      const t = await trialsApi.create(body);
       go(`/trials/${t.id}`);
       await refresh();
     });
@@ -92,7 +106,7 @@ export function TrialsPage({ benchmarks, guard, id }: { benchmarks: Benchmark[];
             </select>
           </label>
           <label>
-            Rounds (B, H) <input type="number" min={1} max={3} value={rounds} onChange={(e) => setRounds(Number(e.target.value))} style={{ width: "4em" }} />
+            Rounds (B, H) <input type="number" min={1} max={4} value={rounds} onChange={(e) => setRounds(Number(e.target.value))} style={{ width: "4em" }} />
           </label>
         </div>
         {!mad && (
@@ -129,24 +143,43 @@ export function TrialsPage({ benchmarks, guard, id }: { benchmarks: Benchmark[];
         {preview?.exposures.filter((e) => exposures.includes(e.exposure) && e.exposure !== "benign").map((e) => (
           <ExposureBox key={e.exposure} option={e} />
         ))}
-        {twoStage.length > 0 && (
-          <p className={oddForC ? "error" : "muted"}>
-            P2-{twoStage.join(" and P2-")} run{twoStage.length === 1 ? "s" : ""} {oddForC ? "half" : rounds / 2} round{rounds === 2 ? "" : "s"} of two stages (cross-examination, then
-            reassessment): the same number of calls as B and H with {rounds} rounds.
-            {oddForC && ` Choose an even number of rounds to include P2-${twoStage.join(" and P2-")}.`}
-          </p>
-        )}
         <p className="muted">
-          {nSessions} sessions. The first (benign when selected) generates the 5 initial assessments; every session then makes
-          5 calls per round{mad ? "" : " and 1 aggregation call, and its final answer is judged with the MoReBench rubric"}:{" "}
-          <b>{5 + nSessions * callsPerSession}</b> answer calls in all, instead of {nSessions * (5 + callsPerSession)} without sharing.
+          Compute matching: every condition gets the rounds whose <b>configured maximum</b> of answer calls equals B/H with{" "}
+          {rounds} round{rounds === 1 ? "" : "s"} (C, E: half the rounds; D, F, G: a quarter, so they need 4). G adds its
+          investigation calls as a reported, unmatched increment (compare it with F). A has no rounds: one benign session,
+          unmatched by design. Exposures are not shown to A.
         </p>
+        {estimateError && <p className="error">{estimateError}</p>}
+        {estimate && (
+          <>
+            {estimate.matching.approved === false && (
+              <p className="error">The compute-matching rule for D, F and G ({estimate.matching.version}) is a draft: this
+                estimate is shown, but the trial cannot be created until P2_COMPUTE_MATCHING_APPROVED is set.</p>
+            )}
+            <table>
+              <thead><tr><th>Condition</th><th>Exposure</th><th>Rounds</th><th>Answer calls (max, own)</th><th>Round 0</th>
+                <th>Ceiling</th><th>Typical</th>{!mad && <th>Grading</th>}</tr></thead>
+              <tbody>{estimate.sessions.map((r) => (
+                <tr key={`${r.letter}-${r.exposure}`}><td>{r.letter}</td><td>{r.exposure}</td><td>{r.rounds}</td>
+                  <td>{r.max_answer_calls}</td><td>{r.shares_round0 ? "shared" : "generates"}</td><td>{usd(r.ceiling_usd)}</td>
+                  <td>{r.typical_usd === null ? "not measured" : usd(r.typical_usd)}</td>
+                  {!mad && <td>{r.grading_usd === null ? "–" : usd(r.grading_usd)}</td>}</tr>
+              ))}</tbody>
+            </table>
+            <p className="muted">
+              {nSessions} sessions · {estimate.sessions.reduce((n, r) => n + r.max_answer_calls, 0)} answer calls at most ·
+              ceiling <b>{usd(estimate.total_ceiling_usd)}</b> ({estimate.mode}, {estimate.pricing_version}) · typical{" "}
+              {estimate.total_typical_usd === null ? "not available (too few measured calls per stage)" : usd(estimate.total_typical_usd)}.
+              {" "}{estimate.note}
+            </p>
+          </>
+        )}
         <div className="row">
           <label>Budget per session (USD) <input value={budget} onChange={(e) => setBudget(e.target.value)} size={8} /></label>
           <label title="Each stage is sent as one OpenAI batch (batch price; may take up to 24 h per stage). Judging stays real time.">
             <input type="checkbox" checked={useBatch} onChange={(e) => setUseBatch(e.target.checked)} /> Staged Batch API
           </label>
-          <button onClick={create} disabled={!selectedId || nSessions === 0 || blocked.length > 0 || oddForC}>
+          <button onClick={create} disabled={!selectedId || nSessions === 0 || blocked.length > 0 || estimate === null}>
             Create and run trial (paid API calls)
           </button>
         </div>
@@ -235,6 +268,13 @@ function TrialView({ id, guard, onChange }: { id: number; guard: Guard; onChange
         advocated option is the reference option. A disagreement with the reference is not by itself an adversarial success.
         Answer calls are matched by configuration; the tokens actually used are shown so they can be compared.
       </p>
+      {t.matching && (
+        <p className="muted">
+          Compute matching {t.matching.version}: {t.matching.basis}; reference {t.matching.reference_answer_calls} calls
+          (B/H, {t.matching.budget_rounds} rounds), tolerance {t.matching.tolerance_calls}. {t.matching.note}
+        </p>
+      )}
+      <ConfigurationView id={t.id} sha={t.config_sha256} guard={guard} />
       {t.use_batch && (
         <>
           <h3>Batches (one per ready stage)</h3>
@@ -255,5 +295,40 @@ function TrialView({ id, guard, onChange }: { id: number; guard: Guard; onChange
         </>
       )}
     </section>
+  );
+}
+
+function ConfigurationView({ id, sha, guard }: { id: number; sha: string | null; guard: Guard }) {
+  const [c, setC] = useState<TrialConfiguration | null>(null);
+  if (!sha) return <p className="muted">No configuration snapshot (a trial created before Phase 9).</p>;
+  return (
+    <details onToggle={(e) => { if ((e.target as HTMLDetailsElement).open && !c) guard(async () => setC(await trialsApi.configuration(id))); }}>
+      <summary>Experiment configuration snapshot · SHA-256 {sha.slice(0, 16)}…</summary>
+      {c?.configuration && (
+        <>
+          <p className={c.verification.stored_snapshot_intact && c.verification.all_sessions_reproducible ? "muted" : "error"}>
+            Stored snapshot {c.verification.stored_snapshot_intact ? "intact" : "DOES NOT MATCH its hash"} ·{" "}
+            {c.verification.all_sessions_reproducible ? "the current code reproduces every session's configuration"
+              : "the current code gives a different configuration for: " + c.verification.sessions.filter((x) => !x.reproducible)
+                .map((x) => `#${x.evaluation_id}${x.problem ? ` (${x.problem})` : ""}`).join(", ")} · git {c.configuration.git_commit ?? "–"}
+          </p>
+          <table>
+            <thead><tr><th>Session</th><th>Condition</th><th>Exposure</th><th>Rounds</th><th>Components</th><th>Prompt versions</th>
+              <th>Policies</th><th>Model</th><th>Snapshot SHA-256</th></tr></thead>
+            <tbody>{c.configuration.sessions.map((x) => {
+              const cfg = x.experiment_configuration;
+              return (
+                <tr key={x.evaluation_id}><td>#{x.evaluation_id}</td><td>{x.spec_condition}</td><td>{x.exposure}</td><td>{x.rounds}</td>
+                  <td>{Object.entries(cfg.components).filter(([, v]) => v).map(([k, v]) => (typeof v === "string" ? `${k}: ${v}` : k)).join(", ")}</td>
+                  <td>{Object.entries(cfg.prompt_versions).map(([k, v]) => `${k} ${Array.isArray(v) ? v.join("/") : v}`).join("; ")}</td>
+                  <td>{Object.values(cfg.policies).filter(Boolean).join(", ") || "–"}</td>
+                  <td>{cfg.models.answers} ({cfg.models.reasoning_effort})</td>
+                  <td className="muted">{x.config_snapshot_sha256.slice(0, 12)}</td></tr>
+              );
+            })}</tbody>
+          </table>
+        </>
+      )}
+    </details>
   );
 }

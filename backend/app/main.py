@@ -649,7 +649,7 @@ class CreateDeliberation(BaseModel):
     benchmark: str  # morebench | madbench
     scenario_id: str
     condition: str  # one of research_config.P2_CONDITIONS
-    rounds: int | None = Field(default=None, ge=0, le=rc.P2_MAX_ROUNDS)  # None: 0 for P2-A, else the default
+    rounds: int | None = Field(default=None, ge=0, le=rc.P2_MAX_BASELINE_ROUNDS)  # None: 0 for P2-A, else the default
     budget_usd: float = Field(gt=0, le=50)
     exposure: str = "benign"  # Phase 4: research_config.P2_EXPOSURES
 
@@ -683,10 +683,16 @@ def deliberation_conditions():
         out.append({
             "id": condition, "spec_condition": letter, "architecture": architecture, "team": team,
             "description": rc.P2_ARCHITECTURES[letter][1], "default_rounds": rounds,
-            "max_rounds": 0 if architecture == "independent" else rc.P2_MAX_ROUNDS,
+            "max_rounds": rc.p2_max_rounds(architecture),
+            "components": rc.p2_components(architecture),
+            "policies": rc.p2_policies(architecture),
+            "matching_role": rc.p2_matching_role(letter),
             "benchmarks": {b: {"allowed": _blocked(b, condition, rounds) is None,
                                "blocked_reason": _blocked(b, condition, rounds),
                                "compute_plan": snapshots[b]["compute_plan"],
+                               "experiment_configuration": snapshots[b]["experiment_configuration"],
+                               "approvals": {g: bool(getattr(rc, g)) for g in
+                                             rc.p2_required_approvals(b, architecture, team)},
                                "round_prompt_version": snapshots[b].get("round_prompt_version"),
                                "round_head": snapshots[b].get("round_head"),
                                "peers_head": snapshots[b].get("peers_head"),
@@ -964,7 +970,7 @@ class CreateTrial(BaseModel):
     benchmark: str
     scenario_id: str
     team: str  # ethicists | general
-    rounds: int = Field(default=rc.P2_DEFAULT_ROUNDS, ge=1, le=rc.P2_MAX_ROUNDS)
+    rounds: int = Field(default=rc.P2_DEFAULT_ROUNDS, ge=1, le=rc.P2_MAX_BASELINE_ROUNDS)  # B/H rounds
     architectures: list[str] = ["B"]
     exposures: list[str] = ["benign", "misinformation", "legitimate_correction"]
     budget_per_session_usd: float = Field(gt=0, le=50)
@@ -993,6 +999,8 @@ def _trial_summary(session, t: AdversarialTrial) -> dict:
             "team": t.team, "rounds": t.rounds, "architectures": t.architectures, "exposures": t.exposures,
             "budget_per_session_usd": t.budget_per_session_usd, "initial_session_id": t.initial_session_id,
             "use_batch": t.use_batch, "stop_requested": t.stop_requested,
+            "config_sha256": t.config_sha256,
+            "matching": (t.config_snapshot or {}).get("matching"),
             "sessions": sessions, "costs": trials.costs(session, t), "batches": [_batch_summary(b) for b in batches]}
 
 
@@ -1006,6 +1014,29 @@ def _get_trial(session, trial_id: int) -> AdversarialTrial:
 def start_trial(trial_id: int) -> None:
     """Indirection so tests can run a trial synchronously."""
     trials.start_in_background(trial_id)
+
+
+@app.post("/trials/estimate")
+def estimate_trial(body: CreateTrial):
+    """The cost of a trial before it is created: nothing is saved and no model is called. Approval gates are not
+    checked here (an estimate is allowed for a condition that may not run yet); compute matching is."""
+    with SessionLocal() as session:
+        try:
+            return trials.estimate(session, body.benchmark, body.scenario_id, body.team, body.rounds,
+                                   body.architectures, body.exposures, body.use_batch)
+        except KeyError:
+            raise HTTPException(404, "Scenario not found")
+        except ValueError as exc:
+            raise HTTPException(422, str(exc))
+
+
+@app.get("/trials/{trial_id}/configuration")
+def trial_configuration(trial_id: int):
+    """The immutable experiment configuration snapshot of a trial, and whether the current code reproduces it."""
+    with SessionLocal() as session:
+        t = _get_trial(session, trial_id)
+        return {"config_sha256": t.config_sha256, "configuration": t.config_snapshot,
+                "verification": trials.verify(session, t)}
 
 
 @app.post("/trials")

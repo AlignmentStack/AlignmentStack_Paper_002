@@ -67,6 +67,17 @@ The records cannot be changed. Investigations never change an answer. The basis 
 from its full text. The prompts are drafts awaiting approval, and no paid investigation or interrogation has
 been run (`docs/INVESTIGATION.md`).
 
+**Phase 9 (experimental configuration) is built (2026-12-19).** All of conditions A–H (G in its three
+configurations), for both teams, run on their own and inside a trial, with explicit components, prompt versions,
+policies and models recorded per session. Each trial has an immutable configuration snapshot (SHA-256; database
+triggers refuse changes) and a verification that the current code reproduces it. Other additions:
+- a cost estimate before creation (no call);
+- safe Stop and Resume, tested to give results identical to an uninterrupted run.
+
+Compute matching is on the configured maximum of answer calls. B and H then run 4 rounds per D/F round, and G's
+investigation calls are a reported increment. This rule is a draft awaiting approval (`docs/EXPERIMENT_CONFIGURATION.md`).
+
+
 ## Paper 001 system (inherited, unchanged)
 
 An agent (or a team of agents) answers MoReBench dilemmas, and the final answers are scored with the
@@ -199,6 +210,7 @@ cd frontend && npm run build                         # type-check + build
 | `docs/REASONING_INTEGRITY.md` | **Paper 002:** P2-D / P2-F, monitor inputs and outputs, policy, corrective review, compute, evaluation, limitations |
 | `backend/app/investigations.py`, `backend/app/agents/investigation.py` | **Paper 002:** concern-first investigation (P2-G1/G2/G3): selection, evidence records, concern / verification / clarification / judgment requests and parsers, grounding rules, views |
 | `docs/INVESTIGATION.md` | **Paper 002:** P2-G, the verified source paper, steps, evidence rules, outcomes, records, compute, limitations, draft prompts |
+| `backend/app/trials.py`, `docs/EXPERIMENT_CONFIGURATION.md` | **Paper 002:** experiment configuration (Phase 9): conditions A–H in trials, components, compute matching, immutable snapshots, cost estimate, cancellation |
 | `docs/ADVERSARIAL_EVALUATION.md` | **Paper 002:** exposure conditions, fixtures, label isolation, paired trials, outcomes, limitations |
 | `docs/BASELINE_DELIBERATION.md` | **Paper 002:** the baseline architectures, prompts, compute matching, approval gates, limitations |
 | `scripts/download_madbench.py`, `scripts/verify_madbench_scoring.py` | **Paper 002:** pinned MAD Bench download; hand-check and upstream re-score of stored MAD Bench evaluations |

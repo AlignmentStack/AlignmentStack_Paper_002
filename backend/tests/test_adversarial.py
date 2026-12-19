@@ -120,7 +120,7 @@ def test_gates_and_preconditions(db, mini_jsonl, mini_csv):
         rc.p2_config_snapshot("madbench", "P2A_independent_general", 0, "misinformation", {"agent_text": "x"})
     with db() as s:
         with pytest.raises(ValueError, match="Architectures must be"):
-            trials.create(s, "madbench", ITEM, "general", 1, ["A"], ["benign"], 1, mini_jsonl)
+            trials.create(s, "madbench", ITEM, "general", 1, ["Z"], ["benign"], 1, mini_jsonl)  # Phase 9: A-H allowed
 
 
 # ---------- the paired trial (success criterion) ----------

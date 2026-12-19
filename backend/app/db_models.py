@@ -635,6 +635,9 @@ class AdversarialTrial(Base):
     # Phase 5: the stages are sent through the OpenAI Batch API (one batch per ready stage), not directly
     use_batch: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     stop_requested: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    # Phase 9: the immutable experiment configuration snapshot (trials.configuration) and its SHA-256
+    config_snapshot: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    config_sha256: Mapped[str | None] = mapped_column(String(64), nullable=True)
     # the session whose round 0 every session uses (FK added after both tables exist)
     initial_session_id: Mapped[int | None] = mapped_column(
         ForeignKey("deliberation_sessions.id", use_alter=True, name="fk_adversarial_trials_initial_session_id"),

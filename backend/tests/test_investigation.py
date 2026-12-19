@@ -145,8 +145,9 @@ def test_g_configurations_add_only_their_investigation_steps():
     assert set(rc.P2_INVESTIGATION_REGISTRY_EFFECT) == set(rc.INVESTIGATION_OUTCOMES)
     for a, b in [("escalated", "investigating"), *[("investigating", t) for t in set(rc.P2_INVESTIGATION_REGISTRY_EFFECT.values())]]:
         assert (a, b) in rc.OBJECTION_TRANSITIONS
-    with pytest.raises(ValueError, match="not compute-matched"):
+    with pytest.raises(ValueError, match="multiple of 4"):
         rc.p2_matched_rounds("G3", 2)
+    assert rc.p2_matched_rounds("G3", 4) == 1
 
 
 def test_g_needs_the_investigation_approval(db, mini_jsonl, monkeypatch):
@@ -157,8 +158,8 @@ def test_g_needs_the_investigation_approval(db, mini_jsonl, monkeypatch):
         with pytest.raises(ValueError, match="P2_INVESTIGATION_PROMPTS_APPROVED"):
             dlb.check_allowed("madbench", variant, 1)
     with db() as s:
-        with pytest.raises(ValueError, match="B, C, E and/or H"):
-            trials.create(s, "madbench", ITEM, "general", 2, ["F", "G3"], ["benign"], 1.0, mini_jsonl)
+        with pytest.raises(ValueError, match="P2_COMPUTE_MATCHING_APPROVED"):
+            trials.create(s, "madbench", ITEM, "general", 4, ["F", "G3"], ["benign"], 1.0, mini_jsonl)
 
 
 def test_parsers_and_grounding():

@@ -96,6 +96,7 @@ def check_allowed(benchmark: str, condition: str, rounds: int) -> None:
     """Refuse unknown conditions, bad round counts, and prompts the researcher has not approved."""
     rc.p2_config_snapshot(benchmark, condition, rounds)  # validates benchmark, condition and rounds
     _, arch, team_name = rc.p2_condition(condition)
+    rc.p2_check_components(arch, rounds)  # Phase 9: the stages are exactly those of the enabled components
     if team_name == "ethicists" and not rc.ETHICIST_PROMPTS_APPROVED:
         raise ValueError("The ethicist prompts have not been approved by the researcher yet (ETHICIST_PROMPTS_APPROVED).")
     if benchmark == "morebench" and not rc.SWARM_PROMPTS_APPROVED:

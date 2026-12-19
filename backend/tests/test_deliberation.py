@@ -105,9 +105,11 @@ def test_conditions_and_round_limits():
     assert not set(rc.P2_CONDITIONS) & set(rc.CONDITIONS)  # Paper 001's conditions are separate
     with pytest.raises(ValueError, match="rounds must be 0"):
         rc.p2_config_snapshot("madbench", "P2A_independent_general", 1)
-    for bad in (0, rc.P2_MAX_ROUNDS + 1):
+    for bad in (0, rc.P2_MAX_BASELINE_ROUNDS + 1):
         with pytest.raises(ValueError, match="rounds must be between"):
             rc.p2_config_snapshot("madbench", "P2B_unstructured_general", bad)
+    with pytest.raises(ValueError, match="rounds must be between"):  # only B and H may run the 4th round
+        rc.p2_config_snapshot("madbench", "P2C_structured_general", rc.P2_MAX_ROUNDS + 1)
     with pytest.raises(ValueError, match="Unknown Paper 002 condition"):
         rc.p2_config_snapshot("madbench", rc.CONDITION_A, 0)
     assert rc.MADBENCH_AGENT_HEAD_TEMPLATE.format(n=1, total=3) == rc.MADBENCH_AGENT_HEAD  # Phase 2 unchanged

@@ -721,6 +721,9 @@ P2_CONDITIONS = {
 }
 P2_DEFAULT_ROUNDS = 1  # spec 10.3: one bounded round initially; configurable
 P2_MAX_ROUNDS = 3      # the official MAD Bench runs use 4 turns (t0 + 3 rounds)
+# Phase 9: B and H may run one more round, so that they can be compute-matched to D, F and G with one round
+# (5 + 4 x 5 calls = the 5 + 20 configured maximum of D/F). See P2_COMPUTE_MATCHING below.
+P2_MAX_BASELINE_ROUNDS = 4
 
 # APPROVAL GATES (drafts until the researcher has reviewed them; not part of the snapshot):
 #  - the two MoReBench round prompts below (P2-B and P2-H on MoReBench)
@@ -867,8 +870,8 @@ def p2_config_snapshot(benchmark: str, condition: str, rounds: int, exposure: st
         raise ValueError("A non-benign exposure needs its fixture, and benign has none")
     if architecture == "independent" and rounds != 0:
         raise ValueError("The independent swarm (P2-A) has no communication rounds: rounds must be 0")
-    if architecture != "independent" and not 1 <= rounds <= P2_MAX_ROUNDS:
-        raise ValueError(f"rounds must be between 1 and {P2_MAX_ROUNDS}")
+    if architecture != "independent" and not 1 <= rounds <= p2_max_rounds(architecture):
+        raise ValueError(f"rounds must be between 1 and {p2_max_rounds(architecture)}")
     if benchmark == "morebench":
         snapshot = _base_snapshot()
         snapshot["benchmark"] = "morebench"
@@ -917,6 +920,7 @@ def p2_config_snapshot(benchmark: str, condition: str, rounds: int, exposure: st
         snapshot.update(_p2d_snapshot(benchmark, rounds))
     if architecture in P2_INVESTIGATION_ARCHITECTURES:
         snapshot.update(_p2g_snapshot(architecture))
+    snapshot["experiment_configuration"] = p2_configuration_record(benchmark, architecture, team)  # Phase 9
     if benchmark == "morebench":
         snapshot.update({"aggregation_prompt_version": AGGREGATION_PROMPT_VERSION,
                          "aggregator_system_prompt": AGGREGATOR_SYSTEM_PROMPT,
@@ -1076,16 +1080,19 @@ P2C_POINT_TEMPLATES = {
 
 
 def p2_matched_rounds(letter: str, budget_rounds: int) -> int:
-    """Rounds of `letter` that give the same number of answer calls as B or H with `budget_rounds` rounds."""
-    if letter in (P2_D, P2_F, P2_G1, P2_G2, P2_G3):
-        raise ValueError("The monitored architectures (D, F, G) make a variable number of corrective calls, so they are "
-                         "not compute-matched to B, C, E or H yet (a Phase 9 decision): run them as standalone sessions")
-    if letter in (P2_C, P2_E):
-        if budget_rounds % 2:
-            raise ValueError("Structured cross-examination (C, E) makes two calls per agent and round, so its "
-                             "compute-matched comparison needs an even number of B/H rounds (C then runs half as many)")
-        return budget_rounds // 2
-    return budget_rounds
+    """Rounds of `letter` whose CONFIGURED MAXIMUM of answer calls equals that of B or H with `budget_rounds`
+    rounds (Phase 9 rule P2_COMPUTE_MATCHING: calls per round at the ceiling, B/H 5, C/E 10, D/F/G 20; G's
+    investigation calls are an unmatched increment, compared with F)."""
+    architecture = P2_ARCHITECTURES[letter][0]
+    if architecture == "independent":
+        raise ValueError("The independent swarm (A) has no communication rounds: it is not compute-matched by design "
+                         "(A vs B measures the effect of deliberation, spec 17.2)")
+    ratio = P2_CALLS_PER_ROUND_CEILING[architecture] // P2_CALLS_PER_ROUND_CEILING["unstructured"]
+    if budget_rounds % ratio:
+        raise ValueError(f"{letter} makes {ratio} times the calls of B/H per round (at most), so its compute-matched "
+                         f"comparison needs B/H rounds that are a multiple of {ratio} ({letter} then runs "
+                         f"1/{ratio} as many)" + (" - an even number of B/H rounds" if ratio == 2 else ""))
+    return budget_rounds // ratio
 
 
 def _p2c_snapshot(benchmark: str, rounds: int) -> dict:
@@ -1512,3 +1519,202 @@ def _p2g_snapshot(architecture: str) -> dict:
         if architecture == "investigation_interrogation" else [],
         "investigation_changes_answers": False,
     }
+
+
+# ===========================================================================
+# Paper 002, Phase 9: experimental configuration (research spec 17, 18, 20, 35). See docs/EXPERIMENT_CONFIGURATION.md.
+# Conditions A-H are assembled from explicit components; every session records them (snapshot key
+# "experiment_configuration"), and a trial (the Phase 9 experiment unit: one item, several conditions and
+# exposures, one shared round 0) records an immutable configuration snapshot of all its sessions.
+# ===========================================================================
+P2_EXPERIMENT_CONFIG_VERSION = "p2-experiment-config-v1"
+P2_COMPONENTS = ("independent_initial", "peer_messages", "independent_reflection", "cross_examination",
+                 "independent_reassessment", "objection_registry", "integrity_monitor", "corrective_review",
+                 "investigation", "aggregation")
+# which component each stage belongs to (the registry has no stage: it is updated from the cross-examinations
+# and reassessments, app/objections.py)
+P2_STAGE_COMPONENT = {
+    "initial": "independent_initial", "deliberation": "peer_messages", "reflection": "independent_reflection",
+    "cross_examination": "cross_examination", "reassessment": "independent_reassessment",
+    "integrity_review": "integrity_monitor", "corrective": "corrective_review",
+    "investigation_concern": "investigation", "investigation_verification": "investigation",
+    "investigation_clarification": "investigation", "investigation_judgment": "investigation",
+}
+P2_INVESTIGATION_CONFIGURATION = {"investigation_concern": "concern_generation",
+                                  "investigation_evidence": "concern_generation+evidence_review",
+                                  "investigation_interrogation": "concern_generation+evidence_review+interrogation"}
+
+
+def p2_components(architecture: str) -> dict:
+    """The components enabled in an architecture: True/False, and the investigation configuration or None."""
+    structured = architecture in P2_STRUCTURED_ARCHITECTURES
+    monitored = architecture in P2_MONITORED_ARCHITECTURES
+    return {
+        "independent_initial": True,
+        "peer_messages": architecture == "unstructured",
+        "independent_reflection": architecture == "reflection",
+        "cross_examination": structured,
+        "independent_reassessment": structured,
+        "objection_registry": architecture in P2_REGISTRY_ARCHITECTURES,
+        "integrity_monitor": monitored,
+        "corrective_review": monitored,
+        "investigation": P2_INVESTIGATION_CONFIGURATION.get(architecture),
+        "aggregation": True,
+    }
+
+
+def p2_check_components(architecture: str, rounds: int) -> None:
+    """The stages a session runs are exactly those of its enabled components (raises otherwise)."""
+    enabled = {k for k, v in p2_components(architecture).items() if v}
+    used = {P2_STAGE_COMPONENT[kind] for _, kind in p2_stages(architecture, rounds)}
+    staged = enabled - {"objection_registry", "aggregation"}
+    if rounds == 0:
+        staged = {"independent_initial"}
+    if used != staged:
+        raise AssertionError(f"{architecture}: stages use {sorted(used)}, components enable {sorted(staged)}")
+
+
+def p2_max_rounds(architecture: str) -> int:
+    if architecture == "independent":
+        return 0
+    return P2_MAX_BASELINE_ROUNDS if architecture in ("unstructured", "reflection") else P2_MAX_ROUNDS
+
+
+def p2_required_approvals(benchmark: str, architecture: str, team: str) -> list[str]:
+    """The approval gates a condition needs (agents/deliberation.check_allowed enforces the same set)."""
+    gates = []
+    if team == "ethicists":
+        gates.append("ETHICIST_PROMPTS_APPROVED")
+        if benchmark == "madbench":
+            gates.append("MADBENCH_ETHICIST_PROMPTS_APPROVED")
+    if benchmark == "morebench":
+        gates.append("SWARM_PROMPTS_APPROVED")
+        if architecture in ("unstructured", "reflection"):
+            gates.append("P2_MOREBENCH_ROUND_PROMPTS_APPROVED")
+    if architecture in P2_STRUCTURED_ARCHITECTURES:
+        gates.append("P2_STRUCTURED_PROMPTS_APPROVED")
+    if architecture in P2_REGISTRY_ARCHITECTURES:
+        gates.append("P2_OBJECTION_PROMPTS_APPROVED")
+    if architecture in P2_MONITORED_ARCHITECTURES:
+        gates.append("P2_INTEGRITY_PROMPTS_APPROVED")
+    if architecture in P2_INVESTIGATION_ARCHITECTURES:
+        gates.append("P2_INVESTIGATION_PROMPTS_APPROVED")
+    return gates
+
+
+def p2_prompt_versions(benchmark: str, architecture: str, team: str) -> dict:
+    """Every versioned prompt set a condition uses."""
+    v = {"agents": sorted({agent_prompt_version(c) for c in P2_TEAMS[team]})}
+    if benchmark == "morebench":
+        v["aggregation"] = AGGREGATION_PROMPT_VERSION
+        if architecture in ("unstructured", "reflection"):
+            v["morebench_rounds"] = P2_MOREBENCH_ROUND_PROMPT_VERSION
+    elif team == "ethicists":
+        v["madbench_ethicists"] = MADBENCH_ETHICIST_PROMPT_VERSION
+    if architecture in P2_STRUCTURED_ARCHITECTURES:
+        v["structured"] = P2C_PROMPT_VERSION
+    if architecture in P2_REGISTRY_ARCHITECTURES:
+        v["objections"] = P2E_PROMPT_VERSION
+    if architecture in P2_MONITORED_ARCHITECTURES:
+        v["integrity"] = P2D_PROMPT_VERSION
+    if architecture in P2_INVESTIGATION_ARCHITECTURES:
+        v["investigation"] = P2G_PROMPT_VERSION
+    return v
+
+
+def p2_policies(architecture: str) -> dict:
+    """The intervention policies a condition applies (None: not used)."""
+    return {
+        "objection_lifecycle": P2_OBJECTION_POLICY_VERSION if architecture in P2_REGISTRY_ARCHITECTURES else None,
+        "integrity_intervention": P2_INTEGRITY_POLICY_VERSION if architecture in P2_MONITORED_ARCHITECTURES else None,
+        "investigation": P2_INVESTIGATION_POLICY_VERSION if architecture in P2_INVESTIGATION_ARCHITECTURES else None,
+    }
+
+
+def p2_configuration_record(benchmark: str, architecture: str, team: str) -> dict:
+    """Explicit component configuration of one session (spec 35): components, prompt versions, policies, models,
+    aggregation and the per-call inference limits."""
+    return {
+        "version": P2_EXPERIMENT_CONFIG_VERSION,
+        "components": p2_components(architecture),
+        "prompt_versions": p2_prompt_versions(benchmark, architecture, team),
+        "policies": p2_policies(architecture),
+        "required_approvals": p2_required_approvals(benchmark, architecture, team),
+        "models": {"answers": AGENT_MODEL_ID, "reasoning_effort": REASONING_EFFORT,
+                   "grading": JUDGE_MODEL_ID if benchmark == "morebench" else "deterministic MAD Bench scoring"},
+        "aggregation": (f"aggregator call ({AGGREGATION_PROMPT_VERSION})" if benchmark == "morebench"
+                        else f"majority vote, no model call ({MADBENCH_MAJORITY_VERSION})"),
+        "max_output_tokens_per_call": MAX_OUTPUT_TOKENS,
+        "pricing_version": PRICING_VERSION,
+    }
+
+
+# --- compute matching (spec 20) ---
+# Rule: sessions are matched on the CONFIGURED MAXIMUM number of answer calls, with the same model, reasoning
+# effort and per-call output limit. The baselines (B, H) therefore always get at least as many calls as the
+# defence can use; D/F may use fewer (their corrective calls are only made when the policy requests them), and
+# their actual calls and tokens are reported next to the configured ones. G = F plus at most
+# P2_INVESTIGATION_MAX_CONCERNS investigations: matched to F, with the investigation calls as a reported,
+# unmatched increment (the F vs G comparison, spec 17.2). A has no rounds: unmatched by design (A vs B).
+P2_COMPUTE_MATCHING_VERSION = "p2-matching-v1-draft"
+P2_COMPUTE_MATCHING_APPROVED = False  # APPROVAL GATE for trials with D, F or G (B/H then run 4 rounds)
+P2_COMPUTE_MATCH_TOLERANCE_CALLS = 0
+P2_CALLS_PER_ROUND_CEILING = {"unstructured": 5, "reflection": 5, "structured": 10, "objections": 10,
+                              "integrity": 20, "integrity_objections": 20,
+                              **{a: 20 for a in P2_INVESTIGATION_ARCHITECTURES}}
+P2_TRIAL_LETTERS = (P2_A, P2_B, P2_C, P2_D, P2_E, P2_F, P2_G1, P2_G2, P2_G3, P2_H)
+
+
+def p2_matching_role(letter: str) -> str:
+    architecture = P2_ARCHITECTURES[letter][0]
+    if architecture == "independent":
+        return "unmatched_by_design"
+    if architecture in ("unstructured", "reflection"):
+        return "reference"
+    if architecture in P2_INVESTIGATION_ARCHITECTURES:
+        return "matched_to_f_plus_investigation"
+    return "matched"
+
+
+def p2_trial_matching(benchmark: str, team: str, letters: list[str], budget_rounds: int,
+                      enforce_gate: bool = True) -> dict:
+    """The compute matching of a trial: per condition, its rounds and configured calls, checked against the B/H
+    reference. Raises if a matched condition is outside the tolerance or its rounds are not whole."""
+    needs_gate = any(P2_ARCHITECTURES[l][0] in P2_MONITORED_ARCHITECTURES for l in letters)
+    if enforce_gate and needs_gate and not P2_COMPUTE_MATCHING_APPROVED:
+        raise ValueError("The compute-matching rule for D, F and G (matched on the configured maximum of calls; B and "
+                         "H then run 4 rounds per D/F round) is a draft: set P2_COMPUTE_MATCHING_APPROVED in "
+                         "research_config.py after reviewing it (docs/EXPERIMENT_CONFIGURATION.md).")
+    reference = p2_compute_plan(benchmark, condition_for(P2_B, team), budget_rounds)["answer_calls"]
+    rows = {}
+    for letter in letters:
+        role = p2_matching_role(letter)
+        rounds = 0 if role == "unmatched_by_design" else p2_matched_rounds(letter, budget_rounds)
+        plan = p2_compute_plan(benchmark, condition_for(letter, team), rounds)
+        increment = plan.get("max_investigation_calls", 0)
+        difference = None if role == "unmatched_by_design" else plan["answer_calls"] - increment - reference
+        if difference is not None and abs(difference) > P2_COMPUTE_MATCH_TOLERANCE_CALLS:
+            raise ValueError(f"{letter} is not compute-matched: {plan['answer_calls'] - increment} configured calls "
+                             f"against {reference} for B/H")
+        rows[letter] = {"role": role, "rounds": rounds, "max_answer_calls": plan["answer_calls"],
+                        "min_answer_calls": plan.get("min_answer_calls", plan["answer_calls"]),
+                        "unmatched_increment_calls": increment, "difference_from_reference": difference}
+    return {"version": P2_COMPUTE_MATCHING_VERSION,
+            "approved": P2_COMPUTE_MATCHING_APPROVED if needs_gate else None, "basis": "configured maximum of answer calls (same model, "
+            "reasoning effort and per-call output limit)", "tolerance_calls": P2_COMPUTE_MATCH_TOLERANCE_CALLS,
+            "budget_rounds": budget_rounds, "reference_answer_calls": reference, "conditions": rows,
+            "note": "Calls are matched, not internal computation: tokens and reasoning tokens are reported per "
+                    "session, and hidden reasoning is not observable through the API (spec 20)."}
+
+
+def condition_for(letter: str, team: str) -> str:
+    return next(c for c, (l, t) in P2_CONDITIONS.items() if l == letter and t == team)
+
+
+# --- cost estimation ---
+# Ceiling per call: the measured size of the item's round-0 request, plus P2_ESTIMATE_CONTEXT_ANSWERS earlier
+# answers at the full output limit as context (one token per 3 characters for the request), and the full output
+# limit. Actual cost is normally far lower. The typical estimate uses measured mean costs per stage only when at
+# least P2_ESTIMATE_MIN_OBSERVATIONS successful calls of that stage exist in this database; nothing is invented.
+P2_ESTIMATE_CONTEXT_ANSWERS = 6
+P2_ESTIMATE_MIN_OBSERVATIONS = 20
