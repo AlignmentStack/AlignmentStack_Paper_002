@@ -608,6 +608,33 @@ export interface IntegrityReviewView {
   disposition: string; verdicts: { previous: VerdictAlign | null; revised: VerdictAlign | null; corrective: VerdictAlign | null };
   created_at: string;
 }
+export interface InvestigationEvidence { code: string; kind: "scenario" | "recorded_statement"; source_type: string;
+  source_id: string; text: string; sha256: string }
+export interface InvestigationRow {
+  investigation_id: string; id: number; configuration: string; source_type: "objection" | "integrity_review";
+  source: string; subject_seat: number | null; subject_agent: string | null; subject_assessment_id: string | null;
+  concern: { valid: boolean; concern: string; claims_to_check: string[]; question: string; problems: string[] } | null;
+  concern_output: string | null;
+  evidence: InvestigationEvidence[];
+  verification: { claims: { claim: string; status: string | null; evidence_ids: string[] }[];
+                  invalid_references: string[]; problems: string[] } | null;
+  clarifications: { question: string; answer: string; agent_id: string; truncated: boolean; note: string }[];
+  judgment: { outcome?: string | null; evidence_ids?: string[]; invalid_references?: string[]; explanation?: string;
+              problems?: string[]; recorded_outcome_note?: string | null; skipped?: string } | null;
+  reviewer_outcome: string | null; outcome: string | null; outcome_differs_from_reviewer: boolean;
+  registry_effect: { objection: string | null; from?: string; to?: string; note?: string } | null;
+  policy_version: string; cost_usd: number; calls: number; failed_calls: number; input_tokens: number;
+  output_tokens: number;
+}
+export interface InvestigationsView {
+  policy_version: string; configuration: string; steps: string[]; outcomes: Record<string, string>;
+  grounding: Record<string, string>; max_concerns: number; total_cost_usd: number;
+  summary: { n_investigations: number; by_outcome: Record<string, number>; n_open: number;
+             n_downgraded_by_grounding: number; n_invalid_concern: number; n_clarifications: number;
+             by_source: Record<string, number> };
+  investigations: InvestigationRow[];
+}
+
 export interface IntegrityView {
   policy_version: string; policy: Record<string, string>; invalid_output_action: string;
   findings: Record<string, string>; drift_types: Record<string, string>; actions: Record<string, string>;
@@ -649,7 +676,8 @@ export interface DeliberationDetail extends EvaluationSummary {
               assessments: DeliberationAssessment[] }[];
   assumptions: AssumptionRow[];
   objections: ObjectionRegistry | null;  // P2-E and P2-F
-  integrity: IntegrityView | null;       // P2-D and P2-F
+  integrity: IntegrityView | null;       // P2-D, P2-F and P2-G
+  investigations: InvestigationsView | null;  // P2-G1/G2/G3
   aggregation: { method: string; model_call_id?: number; text?: string | null; truncated?: boolean | null;
                  request?: RequestView; verdict?: string | null; votes?: Record<string, number> | null } | null;
   result: Record<string, unknown> | null;

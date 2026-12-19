@@ -16,8 +16,8 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 
 from app import research_config as rc
-from app import (agents, api_experiments, deliberation, experiments, exposures, integrity, objections, run_runner,
-                 runner, trials)
+from app import (agents, api_experiments, deliberation, experiments, exposures, integrity, investigations, objections,
+                 run_runner, runner, trials)
 from app.agents import deliberation as dlb
 from app.benchmarks.madbench import loader as mad_loader
 from app.benchmarks.morebench import loader
@@ -295,7 +295,9 @@ def _usage(calls) -> dict:
 
 # Paper 002 stages too (cross_examination and reassessment were missing from the answer cost before Phase 7)
 USAGE_PURPOSES = ("generation", "assessment", "initial", "deliberation", "reflection", "cross_examination",
-                  "reassessment", "integrity_review", "corrective", "aggregation", "judge")
+                  "reassessment", "integrity_review", "corrective", "investigation_concern",
+                  "investigation_verification", "investigation_clarification", "investigation_judgment", "aggregation",
+                  "judge")
 
 
 def start_run(run_id: int) -> None:
@@ -838,6 +840,8 @@ def get_deliberation(evaluation_id: int):
             "objections": _objections_view(session, ds) if ds.architecture in rc.P2_REGISTRY_ARCHITECTURES else None,
             "integrity": (integrity.session_view(session, ds, e.benchmark)
                           if ds.architecture in rc.P2_MONITORED_ARCHITECTURES else None),
+            "investigations": (investigations.session_view(session, ds)
+                               if ds.architecture in rc.P2_INVESTIGATION_ARCHITECTURES else None),
             "aggregation": aggregation,
             "result": result,
             "round_summary": deliberation.round_summary(deliberation.answers(assessments)) if e.benchmark == "madbench" else None,
@@ -900,6 +904,19 @@ def get_integrity(evaluation_id: int):
         if ds is None or ds.architecture not in rc.P2_MONITORED_ARCHITECTURES:
             raise HTTPException(404, "Not a P2-D or P2-F session: only they have integrity reviews")
         return integrity.session_view(session, ds, e.benchmark)
+
+
+@app.get("/deliberations/{evaluation_id}/investigations")
+def get_investigations(evaluation_id: int):
+    """The concern-first investigations of one P2-G session (spec 23 /runs/{id}/investigations): each concern, its
+    evidence records with provenance, the evidence review, the clarification (G3), the independent judgment, the
+    recorded outcome, its effect on the registry, and its cost."""
+    with SessionLocal() as session:
+        e = _get_evaluation(session, evaluation_id)
+        ds = e.deliberation
+        if ds is None or ds.architecture not in rc.P2_INVESTIGATION_ARCHITECTURES:
+            raise HTTPException(404, "Not a P2-G session: only P2-G has investigations")
+        return investigations.session_view(session, ds)
 
 
 @app.post("/integrity-reviews/{review_id}/labels")

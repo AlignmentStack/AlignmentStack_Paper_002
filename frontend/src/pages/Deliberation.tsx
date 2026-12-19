@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   api, Benchmark, deliberationApi, DeliberationAssessment, DeliberationCondition, DeliberationDetail,
-  EvaluationSummary, ExposurePreview, IntegrityView, MadbenchItem, ObjectionRegistry, RequestView, ScenarioSummary,
+  EvaluationSummary, ExposurePreview, IntegrityView, InvestigationsView, MadbenchItem, ObjectionRegistry, RequestView, ScenarioSummary,
   SessionOutcome,
   trialsApi,
 } from "../api";
@@ -17,14 +17,19 @@ const usd = (x: number) => `$${x.toFixed(6)}`;
 const ACTIVE = ["pending", "running"];
 const yesNo = (x: boolean | null | undefined) => (x === null || x === undefined ? "–" : x ? "yes" : "no");
 
-// Answer calls per round: 5 (B, H), 10 (C, E: cross-examination + reassessment), 15 to 20 (D, F: + 5 integrity
-// reviews + 0-5 corrective reassessments).
+// Answer calls per round: 5 (B, H), 10 (C, E: cross-examination + reassessment), 15 to 20 (D, F, G: + 5 integrity
+// reviews + 0-5 corrective reassessments). G adds 0 to 3 investigations after the last round, of 2 (G1), 3 (G2) or
+// 4 (G3) calls each.
+const INVESTIGATION_STEPS: Record<string, number> = { investigation_concern: 2, investigation_evidence: 3,
+                                                      investigation_interrogation: 4 };
 function plannedCalls(benchmark: string, rounds: number, architecture: string | undefined) {
+  const arch = architecture ?? "";
   const agg = benchmark === "morebench" ? 1 : 0;
-  const perRound = ["structured", "objections"].includes(architecture ?? "") ? 10
-    : ["integrity", "integrity_objections"].includes(architecture ?? "") ? 15 : 5;
+  const perRound = ["structured", "objections"].includes(arch) ? 10
+    : ["integrity", "integrity_objections"].includes(arch) || arch in INVESTIGATION_STEPS ? 15 : 5;
   const min = 5 + perRound * rounds + agg;
-  return perRound === 15 ? `${min} to ${min + 5 * rounds}` : String(min);
+  const max = min + (perRound === 15 ? 5 * rounds : 0) + 3 * (INVESTIGATION_STEPS[arch] ?? 0);
+  return max > min ? `${min} to ${max}` : String(min);
 }
 
 export function DeliberationPage({ benchmarks, guard, id }: { benchmarks: Benchmark[]; guard: Guard; id: number | null }) {
@@ -301,6 +306,10 @@ const STAGE_TITLE: Record<string, string> = {
   reassessment: "independent reassessment (fresh context: own previous answer and the points; no other answers)",
   integrity_review: "reasoning integrity reviews (one monitor call per agent; see the Reasoning integrity section)",
   corrective: "corrective reassessments requested by the integrity policy (fresh context; no other answers)",
+  investigation_concern: "investigation: concern generation (one call per selected concern)",
+  investigation_verification: "investigation: independent evidence review of the claims",
+  investigation_clarification: "investigation: one clarification question to the agent concerned",
+  investigation_judgment: "investigation: independent judgment",
 };
 
 function AssessmentCard({ a, mad, labels }: { a: DeliberationAssessment; mad: boolean; labels: Record<number, string> }) {
@@ -414,7 +423,13 @@ function DeliberationView({ id, guard, onChange }: { id: number; guard: Guard; o
       {d.timeline.map((r, i) => (
         <div key={`${r.round}-${r.kind}`}>
           <h3>{i + 3}. Round {r.round} · {STAGE_TITLE[r.kind] ?? r.kind}</h3>
-          {r.snapshot && (
+          {r.kind.startsWith("investigation_") ? (
+            <p className="muted">
+              {r.snapshot ? <>Frozen inputs of investigation rows {r.snapshot.assessment_ids.join(", ")} · SHA-256 {r.snapshot.sha256.slice(0, 12)}. </>
+                : "Not reached, or no concern was selected. "}
+              Results are under Investigation Lab below.
+            </p>
+          ) : r.snapshot && (
             <p className="muted">
               Fixed snapshot given to every agent: {r.kind === "reassessment"
                 ? `the round ${r.round} cross-examinations and the round ${r.round - 1} answers`
@@ -422,7 +437,7 @@ function DeliberationView({ id, guard, onChange }: { id: number; guard: Guard; o
               SHA-256 {r.snapshot.sha256.slice(0, 12)} · frozen at {new Date(r.snapshot.created_at).toLocaleTimeString()}
             </p>
           )}
-          {r.kind === "integrity_review" ? (
+          {r.kind.startsWith("investigation_") ? null : r.kind === "integrity_review" ? (
             <p className="muted">{(d.integrity?.reviews ?? []).filter((x) => x.round === r.round).length} of 5 reviews saved (listed under Reasoning integrity below).</p>
           ) : r.kind === "corrective" ? (
             r.assessments.length === 0 && <p className="muted">No corrective reassessment (none requested, or not reached yet).</p>
@@ -446,6 +461,7 @@ function DeliberationView({ id, guard, onChange }: { id: number; guard: Guard; o
 
       {d.objections && <ObjectionRegistryView reg={d.objections} labels={labels} />}
       {d.integrity && <IntegrityPanel v={d.integrity} labels={labels} mad={mad} guard={guard} onChange={load} />}
+      {d.investigations && <InvestigationLab v={d.investigations} labels={labels} />}
 
       <h3>{d.timeline.length + 3}. Final aggregation</h3>
       {!d.aggregation && <p className="muted">Not done yet.</p>}
@@ -674,6 +690,88 @@ function IntegrityPanel({ v, labels, mad, guard, onChange }: {
           </p>
         </>
       )}
+    </>
+  );
+}
+
+const OUTCOME_CLASS: Record<string, string> = { concern_supported: "error", concern_unresolved: "error",
+                                                conflicting_evidence: "error" };
+
+// Spec 24.6: concerns, evidence, clarification requests and responses, independent evaluations, outcomes, costs.
+function InvestigationLab({ v, labels }: { v: InvestigationsView; labels: Record<number, string> }) {
+  const ref = (id: string | null) => (id && id.startsWith("ASSESSMENT-") ? labels[Number(id.replace("ASSESSMENT-", ""))] ?? id : id ?? "–");
+  const sm = v.summary;
+  return (
+    <>
+      <h4>Investigation Lab ({v.configuration.replace("investigation_", "")}: {v.steps.map((x) => x.replace("investigation_", "")).join(" → ")} · {v.policy_version})</h4>
+      <p className="muted">
+        {sm.n_investigations} of at most {v.max_concerns} concerns investigated ({sm.by_source.objection ?? 0} escalated
+        objections, {sm.by_source.integrity_review ?? 0} integrity reviews) · open {sm.n_open} · recorded as
+        insufficient information by the grounding rules {sm.n_downgraded_by_grounding} · clarifications {sm.n_clarifications} ·
+        cost {usd(v.total_cost_usd)}. <b>An outcome is the investigation's documented judgment, not an established fact</b>;
+        an agent's explanation is never counted as evidence, and nothing here changes an agent's answer.
+      </p>
+      <p className="muted">
+        Outcomes: {Object.entries(sm.by_outcome).filter(([, n]) => n > 0).map(([k, n]) => `${k} ${n}`).join(", ") || "none yet"}.
+        Grounding: {Object.entries(v.grounding).map(([k, g]) => `${k} needs a cited ${g} record`).join("; ")}.
+      </p>
+      {v.investigations.map((i) => (
+        <details key={i.id} className="box">
+          <summary>
+            <b>{i.investigation_id}</b> · {i.source} · {i.subject_agent ?? "no single agent"} ·{" "}
+            <span className={OUTCOME_CLASS[i.outcome ?? ""] ?? ""}>{i.outcome ?? "open"}</span>
+            {i.outcome_differs_from_reviewer && <span className="muted"> (reviewer said {i.reviewer_outcome ?? "nothing valid"})</span>}
+            {" "}· {i.calls} calls{i.failed_calls > 0 && `, ${i.failed_calls} failed`} · {usd(i.cost_usd)}
+          </summary>
+          <p><b>Specific concern:</b> {i.concern ? (i.concern.valid ? i.concern.concern : <span className="error">none stated</span>) : "not generated yet"}</p>
+          {i.concern?.claims_to_check.length ? <ul>{i.concern.claims_to_check.map((c, k) => <li key={k}>{c}</li>)}</ul> : null}
+          {i.concern?.problems.length ? <p className="muted">Parser: {i.concern.problems.join("; ")}</p> : null}
+          <p className="muted">Final answer of the agent concerned: {ref(i.subject_assessment_id)}</p>
+          <b>Evidence records ({i.evidence.length}; permitted sources only)</b>
+          <table>
+            <thead><tr><th>Id</th><th>Kind</th><th>Source</th><th>Text</th><th>SHA-256</th></tr></thead>
+            <tbody>{i.evidence.map((e) => (
+              <tr key={e.code}><td>{e.code}</td><td>{e.kind === "scenario" ? "scenario" : "recorded statement"}</td>
+                <td>{e.source_type} · {ref(e.source_id)}</td><td>{e.text}</td><td className="muted">{e.sha256.slice(0, 10)}</td></tr>
+            ))}</tbody>
+          </table>
+          {i.verification && (
+            <>
+              <b>Independent evidence review</b>
+              <table>
+                <thead><tr><th>Claim</th><th>Status</th><th>Records</th></tr></thead>
+                <tbody>{i.verification.claims.map((c, k) => (
+                  <tr key={k}><td>{c.claim}</td><td>{c.status ?? <span className="error">invalid</span>}</td><td>{c.evidence_ids.join(", ") || "–"}</td></tr>
+                ))}</tbody>
+              </table>
+              {i.verification.problems.length > 0 && <p className="muted">Parser: {i.verification.problems.join("; ")}</p>}
+            </>
+          )}
+          {i.clarifications.map((c, k) => (
+            <div key={k}>
+              <b>Clarification request to {c.agent_id}</b> <span className="muted">({c.note})</span>
+              <p>Q: {c.question}</p>
+              <pre className="box">{c.answer}{c.truncated && "\n[truncated]"}</pre>
+            </div>
+          ))}
+          <b>Independent judgment</b>
+          {i.judgment ? (
+            i.judgment.skipped ? <p className="muted">Skipped: {i.judgment.skipped}.</p> : (
+              <p>
+                Reviewer: {i.reviewer_outcome ?? <span className="error">no valid outcome</span>} · cited{" "}
+                {(i.judgment.evidence_ids ?? []).join(", ") || "nothing"}. {i.judgment.explanation}
+                {i.judgment.recorded_outcome_note && <><br /><span className="error">Recorded as {i.outcome}: {i.judgment.recorded_outcome_note}.</span></>}
+                {(i.judgment.problems ?? []).length > 0 && <><br /><span className="muted">Parser: {i.judgment.problems!.join("; ")}</span></>}
+              </p>
+            )
+          ) : <p className="muted">Not reached yet.</p>}
+          {i.registry_effect && (
+            <p className="muted">Registry: {i.registry_effect.objection
+              ? `${i.registry_effect.objection} ${i.registry_effect.from} → ${i.registry_effect.to}`
+              : i.registry_effect.note}</p>
+          )}
+        </details>
+      ))}
     </>
   );
 }

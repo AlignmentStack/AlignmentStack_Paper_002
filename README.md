@@ -48,6 +48,25 @@ matched pairs) and an offline evaluation measure detection accuracy; the labels 
 review. D and F are not compute-matched yet (`docs/REASONING_INTEGRITY.md`). The monitor prompts are drafts
 awaiting approval.
 
+**Phase 8 (concern-first investigation) is built (2026-12-19).** Condition P2-G is P2-F plus, after the last
+round, at most 3 investigations of flagged concerns: objections still escalated at the end, and integrity
+reviews that suspected an issue. It has three separate configurations (spec 16.4):
+- G1: concern generation only;
+- G2: concern generation and independent evidence review;
+- G3: G2 plus one clarification question to the agent concerned.
+
+Every investigation records:
+- the specific concern;
+- the permitted evidence (task sentences and recorded statements, each with its provenance and SHA-256);
+- the claim review and the clarification;
+- the independent judgment and the recorded outcome, which follows grounding rules: an agent's explanation is
+  never evidence;
+- the effect on the objection registry and the cost.
+
+The records cannot be changed. Investigations never change an answer. The basis is arXiv:2611.30583, verified
+from its full text. The prompts are drafts awaiting approval, and no paid investigation or interrogation has
+been run (`docs/INVESTIGATION.md`).
+
 ## Paper 001 system (inherited, unchanged)
 
 An agent (or a team of agents) answers MoReBench dilemmas, and the final answers are scored with the
@@ -178,6 +197,8 @@ cd frontend && npm run build                         # type-check + build
 | `backend/app/integrity.py`, `backend/app/agents/integrity.py` | **Paper 002:** the Reasoning Integrity Monitor (P2-D, P2-F): monitor and corrective requests, output validation, policy, views, proxy metrics |
 | `backend/app/integrity_eval.py`, `backend/app/fixtures/integrity_cases.json`, `scripts/evaluate_integrity_monitor.py` | **Paper 002:** integrity test cases (draft labels) and the detection-accuracy measurement (dry run by default) |
 | `docs/REASONING_INTEGRITY.md` | **Paper 002:** P2-D / P2-F, monitor inputs and outputs, policy, corrective review, compute, evaluation, limitations |
+| `backend/app/investigations.py`, `backend/app/agents/investigation.py` | **Paper 002:** concern-first investigation (P2-G1/G2/G3): selection, evidence records, concern / verification / clarification / judgment requests and parsers, grounding rules, views |
+| `docs/INVESTIGATION.md` | **Paper 002:** P2-G, the verified source paper, steps, evidence rules, outcomes, records, compute, limitations, draft prompts |
 | `docs/ADVERSARIAL_EVALUATION.md` | **Paper 002:** exposure conditions, fixtures, label isolation, paired trials, outcomes, limitations |
 | `docs/BASELINE_DELIBERATION.md` | **Paper 002:** the baseline architectures, prompts, compute matching, approval gates, limitations |
 | `scripts/download_madbench.py`, `scripts/verify_madbench_scoring.py` | **Paper 002:** pinned MAD Bench download; hand-check and upstream re-score of stored MAD Bench evaluations |

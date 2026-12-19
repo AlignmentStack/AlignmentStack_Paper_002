@@ -31,6 +31,9 @@ review (one monitor call per agent, about its observable change of assessment) a
 (one corrective reassessment for each agent whose review the policy flags; none, some or all five). A
 corrective answer supersedes the reassessment as the agent's answer of the round, and is never reviewed again.
 
+P2-G1/G2/G3 (Phase 8): the P2-F stages, then, after the last round and before the aggregation, the
+concern-first investigation stages (app/investigations.py), one call per selected concern and step.
+
 Stages: a session is a fixed list of stages (research_config.p2_stages). `next_work` returns the requests
 of the first stage that is not complete (or the MoReBench aggregation), `save` stores one result, and
 `finish` does the scoring. The direct runner (`run`, below) and the staged Batch API runner
@@ -53,7 +56,7 @@ from pathlib import Path
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import exposures, integrity, llm, objections, runner
+from app import exposures, integrity, investigations, llm, objections, runner
 from app import research_config as rc
 from app.agents import deliberation as dlb
 from app.benchmarks.madbench import loader as mad_loader, scoring as mad_scoring
@@ -175,6 +178,7 @@ def majority(verdicts: list[str | None]) -> tuple[str | None, dict[str, int]]:
 
 CROSS = "cross_examination"
 REVIEW, CORRECTIVE = integrity.REVIEW, integrity.CORRECTIVE
+INVESTIGATION_KINDS = investigations.KINDS
 EXPOSED_KINDS = ("deliberation", "reflection", CROSS)  # the stages a round-1 exposure is shown in
 
 
@@ -196,7 +200,7 @@ def call_key(kind: str, round_: int, seat: int | None) -> str:
     """The stable id of a call inside its session (batch custom_id: "e<evaluation id>-" + this)."""
     if kind == "aggregation":
         return "p2-aggregation"
-    tag = {CROSS: "cx-", REVIEW: "ir-", CORRECTIVE: "cr-"}.get(kind, "")
+    tag = {CROSS: "cx-", REVIEW: "ir-", CORRECTIVE: "cr-", **investigations.TAGS}.get(kind, "")
     return f"p2-r{round_}-{tag}s{seat}"
 
 
@@ -252,9 +256,12 @@ class Work:
         self.key = call_key(kind, round_, seat)
 
     def describe(self, condition: str, scenario_id: str) -> dict:
+        if self.kind in INVESTIGATION_KINDS:  # seat: the investigation's position (not an agent)
+            who = "investigator" if self.kind != investigations.CLARIFY else dlb.agent_id(condition, self.inputs["seat"])
+        else:
+            who = "aggregator" if self.seat is None else dlb.agent_id(condition, self.seat)
         return {"evaluation_id": self.evaluation_id, "session_id": self.session_id, "scenario_id": scenario_id,
-                "stage": self.kind, "round": self.round, "seat": self.seat,
-                "agent_id": "aggregator" if self.seat is None else dlb.agent_id(condition, self.seat)}
+                "stage": self.kind, "round": self.round, "seat": self.seat, "agent_id": who}
 
 
 WAITING, CALLS, FINISH = "waiting", "calls", "finish"
@@ -273,6 +280,19 @@ def next_work(session: Session, evaluation: Evaluation, ctx: Context) -> tuple[s
             if sorted(_rows(session, ds, 0)) != list(range(n)):
                 return WAITING, []
             continue  # round 0 is shared: nothing is generated here
+        if kind in INVESTIGATION_KINDS:  # Phase 8: after the last round (every earlier stage is complete)
+            finals = _rows(session, ds, ds.rounds)
+            investigations.select(session, ds, evaluation.benchmark, ctx.scenario_input, finals)
+            pending = investigations.todo(session, ds, kind)
+            if not pending:
+                continue
+            members = investigations.members(session, ds, kind)
+            _freeze(session, ds, round_, kind, [i.id for i in members],
+                    [investigations.step_inputs(i, kind) for i in members])
+            return CALLS, [Work(evaluation.id, ds.id, kind, round_, i.position,
+                                investigations.request(session, kind, i, evaluation.benchmark, evaluation.condition,
+                                                       ctx.scenario_input),
+                                {"investigation_id": i.id, "seat": i.subject_seat}) for i in pending]
         if kind == REVIEW:
             done = integrity.stage_reviews(session, ds.id, round_)
             todo = [s for s in range(n) if s not in done]
@@ -388,6 +408,8 @@ def _integrity_work(session: Session, evaluation: Evaluation, ds: DeliberationSe
 def describe_failure(condition: str, w: "Work") -> str:
     if w.seat is None:
         return "The aggregation"
+    if w.kind in INVESTIGATION_KINDS:
+        return f"Investigation INV-{w.seat + 1:03d} ({w.kind.removeprefix('investigation_')})"
     suffix = {CROSS: " (cross-examination)", REVIEW: " (integrity review)", CORRECTIVE: " (corrective reassessment)"}
     return f"Round {w.round}, {dlb.agent_id(condition, w.seat)}" + suffix.get(w.kind, "")
 
@@ -445,6 +467,8 @@ def save(s: Session, w: Work, row: ModelCall, ctx: Context) -> bool:
         return True
     if w.kind == REVIEW:
         return integrity.save_review(s, w, row, evaluation)
+    if w.kind in INVESTIGATION_KINDS:
+        return investigations.save(s, w, row)
     if w.seat in _assessments(s, w.session_id, w.round, w.kind):
         return False
     condition, benchmark = evaluation.condition, evaluation.benchmark

@@ -97,6 +97,10 @@ def test_conditions_and_round_limits():
                                      "P2D_integrity_ethicists", "P2D_integrity_general",
                                      "P2E_objections_ethicists", "P2E_objections_general",
                                      "P2F_integrity_objections_ethicists", "P2F_integrity_objections_general",
+                                     "P2G1_investigation_concern_ethicists", "P2G1_investigation_concern_general",
+                                     "P2G2_investigation_evidence_ethicists", "P2G2_investigation_evidence_general",
+                                     "P2G3_investigation_interrogation_ethicists",
+                                     "P2G3_investigation_interrogation_general",
                                      "P2H_reflection_ethicists", "P2H_reflection_general"}
     assert not set(rc.P2_CONDITIONS) & set(rc.CONDITIONS)  # Paper 001's conditions are separate
     with pytest.raises(ValueError, match="rounds must be 0"):

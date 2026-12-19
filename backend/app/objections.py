@@ -200,6 +200,13 @@ def sync(session: Session, ds: DeliberationSession) -> None:
 
 # ---------- the researcher's view ----------
 
+def _evidence_id(e: dict) -> str:
+    """An assessment (Phase 6), or an evidence record of an investigation (Phase 8: "INV-001/EV-3")."""
+    if e.get("type") == "evidence_record":
+        return f"{e['investigation']}/{e['code']}"
+    return f"ASSESSMENT-{e['assessment_id']}"
+
+
 def view(o: Objection) -> dict:
     """One objection in the spec 13.1 schema (objection_schema_version), with its full history."""
     return {
@@ -216,7 +223,7 @@ def view(o: Objection) -> dict:
         "basis": o.basis,
         "supporting_evidence_ids": [f"ASSESSMENT-{e['assessment_id']}" for e in o.supporting_evidence],
         "status": o.status,
-        "resolution_evidence_ids": [f"ASSESSMENT-{e['assessment_id']}" for e in (o.resolution_evidence or [])],
+        "resolution_evidence_ids": [_evidence_id(e) for e in (o.resolution_evidence or [])],
         "resolution_justification": o.resolution_justification,
         "history": [{"seq": e.seq, "event": e.event, "round": e.round, "stage": e.stage, "from_status": e.from_status,
                      "to_status": e.to_status, "actor": e.actor, "actor_seat": e.actor_seat,

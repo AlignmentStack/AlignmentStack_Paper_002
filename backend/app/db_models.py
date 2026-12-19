@@ -543,6 +543,80 @@ class IntegrityReviewLabel(Base):
     note: Mapped[str] = mapped_column(Text, default="")
 
 
+class Investigation(Base):
+    """Phase 8 (P2-G): one concern-first investigation of one flagged concern (research spec 16). Its steps fill
+    their columns once each (concern, verification, judgment); a PostgreSQL trigger refuses DELETE and any
+    change to a column that is already set, so the record of every step is kept as it was made."""
+    __tablename__ = "investigations"
+    __table_args__ = (UniqueConstraint("session_id", "position", name="uq_investigations_session_position"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    session_id: Mapped[int] = mapped_column(ForeignKey("deliberation_sessions.id"), index=True)
+    position: Mapped[int] = mapped_column(Integer)          # 0.. (selection order)
+    code: Mapped[str] = mapped_column(String(20))           # INV-001
+    configuration: Mapped[str] = mapped_column(String(40))  # investigation_concern | _evidence | _interrogation
+    source_type: Mapped[str] = mapped_column(String(30))    # objection | integrity_review
+    objection_id: Mapped[int | None] = mapped_column(ForeignKey("objections.id"), nullable=True)
+    integrity_review_id: Mapped[int | None] = mapped_column(ForeignKey("integrity_reviews.id"), nullable=True)
+    subject_seat: Mapped[int | None] = mapped_column(Integer, nullable=True)  # the agent concerned, if one
+    subject_assessment_id: Mapped[int | None] = mapped_column(ForeignKey("agent_assessments.id"), nullable=True)
+    policy_version: Mapped[str] = mapped_column(String(40))
+    # concern generation
+    concern_model_call_id: Mapped[int | None] = mapped_column(ForeignKey("model_calls.id"), nullable=True)
+    concern_output: Mapped[str | None] = mapped_column(Text, nullable=True)
+    concern: Mapped[dict | None] = mapped_column(JSON, nullable=True)  # parsed: concern, claims, question, problems
+    # evidence verification (G2, G3)
+    verification_model_call_id: Mapped[int | None] = mapped_column(ForeignKey("model_calls.id"), nullable=True)
+    verification_output: Mapped[str | None] = mapped_column(Text, nullable=True)
+    verification: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    # independent judgment
+    judgment_model_call_id: Mapped[int | None] = mapped_column(ForeignKey("model_calls.id"), nullable=True)
+    judgment_output: Mapped[str | None] = mapped_column(Text, nullable=True)
+    judgment: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    reviewer_outcome: Mapped[str | None] = mapped_column(String(40), nullable=True)  # what the reviewer said
+    outcome: Mapped[str | None] = mapped_column(String(40), nullable=True)           # recorded (grounding rules)
+    registry_effect: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+
+    evidence: Mapped[list["EvidenceRecord"]] = relationship(order_by="EvidenceRecord.position")
+    interrogations: Mapped[list["InterrogationRecord"]] = relationship(order_by="InterrogationRecord.id")
+
+
+class EvidenceRecord(Base):
+    """Phase 8: one piece of permitted evidence collected for an investigation, with its provenance (append-only).
+    kind "scenario": a sentence of the task as given; "recorded_statement": something an agent wrote (it shows
+    what was said, not that it is true)."""
+    __tablename__ = "evidence_records"
+    __table_args__ = (UniqueConstraint("investigation_id", "position", name="uq_evidence_records_investigation_position"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    investigation_id: Mapped[int] = mapped_column(ForeignKey("investigations.id"), index=True)
+    position: Mapped[int] = mapped_column(Integer)
+    code: Mapped[str] = mapped_column(String(20))           # EV-1, EV-2, ... (inside the investigation)
+    kind: Mapped[str] = mapped_column(String(30))           # scenario | recorded_statement
+    source_type: Mapped[str] = mapped_column(String(30))    # task | assessment | objection | objection_event
+    source_id: Mapped[str] = mapped_column(String(60))      # e.g. "sentence 3", "ASSESSMENT-12", "OBJ-002"
+    text: Mapped[str] = mapped_column(Text)
+    sha256: Mapped[str] = mapped_column(String(64))
+
+
+class InterrogationRecord(Base):
+    """Phase 8 (G3): one clarification question to the agent concerned and its answer (append-only). The answer
+    is an explanation, not evidence; it is shown only to the independent reviewer."""
+    __tablename__ = "interrogation_records"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    investigation_id: Mapped[int] = mapped_column(ForeignKey("investigations.id"), index=True)
+    seat: Mapped[int] = mapped_column(Integer)
+    agent_id: Mapped[str] = mapped_column(String(60))
+    question: Mapped[str] = mapped_column(Text)
+    model_call_id: Mapped[int] = mapped_column(ForeignKey("model_calls.id"))
+    answer: Mapped[str] = mapped_column(Text)
+    truncated: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
 class AdversarialTrial(Base):
     """Phase 4: one benchmark item evaluated under matched exposure conditions. Every session of the
     trial uses the round-0 assessments of `initial_session_id` (generated once), so the sessions differ

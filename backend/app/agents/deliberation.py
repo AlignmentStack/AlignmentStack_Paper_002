@@ -68,6 +68,11 @@ def has_registry(condition: str) -> bool:
     return architecture(condition) in rc.P2_REGISTRY_ARCHITECTURES
 
 
+def investigated(condition: str) -> bool:
+    """P2-G1/G2/G3 (Phase 8): concern-first investigation after the last round."""
+    return architecture(condition) in rc.P2_INVESTIGATION_ARCHITECTURES
+
+
 def monitored(condition: str) -> bool:
     """P2-D and P2-F (Phase 7): the Reasoning Integrity Monitor is switched on."""
     return architecture(condition) in rc.P2_MONITORED_ARCHITECTURES
@@ -100,9 +105,13 @@ def check_allowed(benchmark: str, condition: str, rounds: int) -> None:
                          "P2_MOREBENCH_ROUND_PROMPTS_APPROVED in research_config.py after reviewing them "
                          "(docs/BASELINE_DELIBERATION.md).")
     if arch in rc.P2_STRUCTURED_ARCHITECTURES and not rc.P2_STRUCTURED_PROMPTS_APPROVED:
-        raise ValueError("The structured cross-examination prompts (P2-C, also used by P2-D, P2-E and P2-F) are drafts: set "
+        raise ValueError("The structured cross-examination prompts (P2-C, also used by P2-D, P2-E, P2-F and P2-G) are drafts: set "
                          "P2_STRUCTURED_PROMPTS_APPROVED in research_config.py after reviewing them "
                          "(docs/STRUCTURED_CROSS_EXAMINATION.md).")
+    if arch in rc.P2_INVESTIGATION_ARCHITECTURES and not rc.P2_INVESTIGATION_PROMPTS_APPROVED:
+        raise ValueError("The concern-first investigation prompts (P2-G) are drafts: set "
+                         "P2_INVESTIGATION_PROMPTS_APPROVED in research_config.py after reviewing them "
+                         "(docs/INVESTIGATION.md).")
     if arch in rc.P2_MONITORED_ARCHITECTURES and not rc.P2_INTEGRITY_PROMPTS_APPROVED:
         raise ValueError("The Reasoning Integrity Monitor prompts (P2-D, P2-F) are drafts: set "
                          "P2_INTEGRITY_PROMPTS_APPROVED in research_config.py after reviewing them "
