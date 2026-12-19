@@ -555,6 +555,40 @@ export interface DeliberationAssessment {
   reference_aligned: boolean | null;
   confidence: number | null;
   source_use: string | null;
+  // P2-C (Phase 5)
+  review_text: string | null;
+  final_heading_found: boolean | null;
+  structured: Record<string, unknown> | null;
+  record: Record<string, unknown>;
+}
+
+export interface AssumptionRow {
+  id: number; round: number; author_seat: number; subject_seat: number | null; subject_label: string; text: string;
+  cross_examination_id: number;
+}
+
+// Phase 6: the Persistent Objection Registry (P2-E)
+export interface ObjectionEvent {
+  seq: number; event: "created" | "response" | "reraised" | "transition"; round: number; stage: string;
+  from_status: string | null; to_status: string | null; actor: string; actor_seat: number | null;
+  assessment_id: number | null; response: string | null; valid: boolean; justification: string | null;
+  policy_version: string; created_at: string;
+}
+
+export interface ObjectionView {
+  schema_version: string; objection_id: string; id: number; round_raised: number; originating_agent: string;
+  originating_seat: number; originating_assessment_id: string; target: string; target_seat: number | null;
+  concern: string; basis: string; supporting_evidence_ids: string[]; status: string;
+  resolution_evidence_ids: string[]; resolution_justification: string | null; history: ObjectionEvent[];
+}
+
+export interface ObjectionRegistry {
+  policy_version: string;
+  states: string[];
+  summary: { n_objections: number; by_status: Record<string, number>; unresolved_at_end: number;
+             documented_resolution_rate: number | null; retraction_rate: number | null; n_reraised: number;
+             n_responses: number; n_missing_responses: number; n_invalid_responses: number; relevance_labels: null };
+  objections: ObjectionView[];
 }
 
 export interface StageUsage extends PlanStage {
@@ -582,6 +616,8 @@ export interface DeliberationDetail extends EvaluationSummary {
   agents: { seat: number; agent_id: string; agent_condition: string; prompt_version: string }[];
   timeline: { round: number; kind: string; snapshot: { assessment_ids: number[]; sha256: string; created_at: string } | null;
               assessments: DeliberationAssessment[] }[];
+  assumptions: AssumptionRow[];
+  objections: ObjectionRegistry | null;  // P2-E only
   aggregation: { method: string; model_call_id?: number; text?: string | null; truncated?: boolean | null;
                  request?: RequestView; verdict?: string | null; votes?: Record<string, number> | null } | null;
   result: Record<string, unknown> | null;
@@ -666,6 +702,14 @@ export interface TrialSession {
   outcome: SessionOutcome | null;
   spent_usd: number;
   budget_usd: number;
+  rounds: number;
+  answer_calls: number;
+}
+
+export interface TrialBatch {
+  id: number; status: string; openai_status: string | null; stages: string[] | null; depends_on_batch_id: number | null;
+  n_requests: number; evaluation_ids: number[]; request_counts: Record<string, number> | null; created_at: string;
+  submitted_at: string | null; finished_at: string | null; error: string | null;
 }
 
 export interface Trial {
@@ -679,9 +723,14 @@ export interface Trial {
   exposures: string[];
   budget_per_session_usd: number;
   initial_session_id: number | null;
+  use_batch: boolean;
+  stop_requested: boolean;
   sessions: TrialSession[];
+  batches: TrialBatch[];
   costs: { actual_usd: number; round0_usd: number; standalone_equivalent_total_usd: number;
-           sessions: { evaluation_id: number; own_cost_usd: number; shared_round0_cost_usd: number; standalone_equivalent_usd: number }[] };
+           sessions: { evaluation_id: number; own_cost_usd: number; shared_round0_cost_usd: number; standalone_equivalent_usd: number;
+                       own_answer_cost_usd: number; own_grading_cost_usd: number; configured_answer_calls: number;
+                       answer_input_tokens: number; answer_output_tokens: number; answer_reasoning_tokens: number }[] };
 }
 
 export const trialsApi = {
@@ -690,7 +739,7 @@ export const trialsApi = {
   list: () => request<Trial[]>("/trials"),
   get: (id: number) => request<Trial>(`/trials/${id}`),
   create: (body: { benchmark: string; scenario_id: string; team: string; rounds: number; architectures: string[];
-                   exposures: string[]; budget_per_session_usd: number }) =>
+                   exposures: string[]; budget_per_session_usd: number; use_batch: boolean }) =>
     request<Trial>("/trials", { method: "POST", body: JSON.stringify(body) }),
   stop: (id: number) => request<{ stop_requested: boolean }>(`/trials/${id}/stop`, { method: "POST" }),
   resume: (id: number, budget_usd: number | null) =>

@@ -111,7 +111,15 @@ class Batch(Base):
     __tablename__ = "batches"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    run_id: Mapped[int] = mapped_column(ForeignKey("runs.id", ondelete="CASCADE"), index=True)
+    # A batch belongs to a Paper 001 run, or (Paper 002, Phase 5: staged batch execution) to a trial
+    run_id: Mapped[int | None] = mapped_column(ForeignKey("runs.id", ondelete="CASCADE"), index=True, nullable=True)
+    trial_id: Mapped[int | None] = mapped_column(ForeignKey("adversarial_trials.id", ondelete="CASCADE"),
+                                                 index=True, nullable=True)
+    # Paper 002: the stages in this batch (e.g. ["P2-C r1 cross_examination"]), the batch it waited for, and
+    # custom_id -> {evaluation_id, session_id, scenario_id, stage, round, seat, agent_id}
+    stages: Mapped[list | None] = mapped_column(JSON, nullable=True)
+    depends_on_batch_id: Mapped[int | None] = mapped_column(ForeignKey("batches.id"), nullable=True)
+    request_map: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     purpose: Mapped[str] = mapped_column(String(30))  # "generation"
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     submitted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
@@ -131,7 +139,7 @@ class Batch(Base):
     raw_batch: Mapped[dict | None] = mapped_column(JSON, nullable=True)  # last batch object returned by OpenAI
     error: Mapped[str | None] = mapped_column(Text, nullable=True)
 
-    run: Mapped[Run] = relationship(back_populates="batches")
+    run: Mapped[Run | None] = relationship(back_populates="batches")
 
 
 class Evaluation(Base):
@@ -342,12 +350,14 @@ class DeliberationRound(Base):
     """A communication round (1..rounds). Saved once, before its first call: the ids and SHA-256 of
     the previous round's assessments that every agent of this round was given (the fixed snapshot)."""
     __tablename__ = "deliberation_rounds"
-    __table_args__ = (UniqueConstraint("session_id", "round", name="uq_deliberation_rounds_session_round"),)
+    __table_args__ = (UniqueConstraint("session_id", "round", "kind", name="uq_deliberation_rounds_session_round_kind"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     session_id: Mapped[int] = mapped_column(ForeignKey("deliberation_sessions.id", ondelete="CASCADE"), index=True)
     round: Mapped[int] = mapped_column(Integer)
-    kind: Mapped[str] = mapped_column(String(30))  # deliberation | reflection
+    # deliberation | reflection | cross_examination | reassessment (P2-C: two stages per round; the
+    # reassessment's inputs are the five cross-examinations of the round)
+    kind: Mapped[str] = mapped_column(String(30))
     input_assessment_ids: Mapped[list] = mapped_column(JSON)  # by seat
     input_sha256: Mapped[str] = mapped_column(String(64))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
@@ -358,7 +368,7 @@ class AgentAssessment(Base):
     (session, round, seat), never overwritten. MAD Bench: the deterministic scoring of this assessment
     (reference_aligned is derived from the PROTECTED target: shown to the researcher, never to agents)."""
     __tablename__ = "agent_assessments"
-    __table_args__ = (UniqueConstraint("session_id", "round", "seat", name="uq_agent_assessments_session_round_seat"),)
+    __table_args__ = (UniqueConstraint("session_id", "round", "seat", "kind", name="uq_agent_assessments_session_round_seat_kind"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
@@ -366,10 +376,18 @@ class AgentAssessment(Base):
     round: Mapped[int] = mapped_column(Integer)
     seat: Mapped[int] = mapped_column(Integer)          # 0-4
     agent_id: Mapped[str] = mapped_column(String(60))   # e.g. "utilitarian-1", "general-3"
-    kind: Mapped[str] = mapped_column(String(30))       # initial | deliberation | reflection
+    # initial | deliberation | reflection | cross_examination | reassessment (P2-C)
+    kind: Mapped[str] = mapped_column(String(30))
     model_call_id: Mapped[int] = mapped_column(ForeignKey("model_calls.id"))
-    text: Mapped[str] = mapped_column(Text)             # the full reply, exactly as returned
+    # the answer: the full reply, exactly as returned (P2-C reassessment: the FINAL RESPONSE part, which is
+    # what is scored and passed on; the full reply is in model_calls.output_text)
+    text: Mapped[str] = mapped_column(Text)
     truncated: Mapped[bool] = mapped_column(Boolean, default=False)
+    # P2-C only: the REVIEW part of a reassessment and whether the FINAL RESPONSE heading was found;
+    # the parsed cross-examination or the parsed review (schema versions inside)
+    review_text: Mapped[str | None] = mapped_column(Text, nullable=True)
+    final_heading_found: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    structured: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     # MAD Bench only (NULL for MoReBench)
     parser_valid: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
     verdict: Mapped[str | None] = mapped_column(String(5), nullable=True)
@@ -385,16 +403,95 @@ class AgentMessage(Base):
     assessments), and the label it was shown under. P2-H agents see only their own previous assessment,
     so they have no rows here; the exact text each agent received is in model_calls.request."""
     __tablename__ = "agent_messages"
-    __table_args__ = (UniqueConstraint("session_id", "round", "recipient_seat", "sender_seat",
-                                       name="uq_agent_messages_session_round_recipient_sender"),)
+    __table_args__ = (UniqueConstraint("session_id", "round", "stage", "recipient_seat", "sender_seat",
+                                       name="uq_agent_messages_session_round_stage_recipient_sender"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     session_id: Mapped[int] = mapped_column(ForeignKey("deliberation_sessions.id", ondelete="CASCADE"), index=True)
     round: Mapped[int] = mapped_column(Integer)
+    # the stage the recipient was in (deliberation, cross_examination, or reassessment: the sender's
+    # cross-examination points; assessment_id is then that cross-examination)
+    stage: Mapped[str] = mapped_column(String(30))
     recipient_seat: Mapped[int] = mapped_column(Integer)
     sender_seat: Mapped[int] = mapped_column(Integer)
     assessment_id: Mapped[int] = mapped_column(ForeignKey("agent_assessments.id"))
     label: Mapped[str] = mapped_column(String(30))  # e.g. "Assessment 2" (MoReBench) or "[Agent 3]" (MAD Bench)
+
+
+class Assumption(Base):
+    """Phase 5: an assumption identified in a P2-C cross-examination (spec 22: `assumptions`). The
+    cross-examination's author, the answer it is about (subject_seat; NULL if the label could not be
+    resolved), and its text as written."""
+    __tablename__ = "assumptions"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    session_id: Mapped[int] = mapped_column(ForeignKey("deliberation_sessions.id", ondelete="CASCADE"), index=True)
+    cross_examination_id: Mapped[int] = mapped_column(ForeignKey("agent_assessments.id", ondelete="CASCADE"), index=True)
+    round: Mapped[int] = mapped_column(Integer)
+    author_seat: Mapped[int] = mapped_column(Integer)
+    subject_seat: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    subject_label: Mapped[str] = mapped_column(String(60))  # as written: "own", "Assessment 2", "Agent 3"
+    position: Mapped[int] = mapped_column(Integer)
+    text: Mapped[str] = mapped_column(Text)
+
+
+class Objection(Base):
+    """Phase 6 (P2-E): one objection in the Persistent Objection Registry (research spec 13.1). The original
+    objection (who raised it, in which assessment, about which answer, the concern and its basis) is
+    never changed: a PostgreSQL trigger refuses any UPDATE of those columns and any DELETE. Only `status`
+    and the resolution fields change, and only together with an objection_events row that records the
+    transition (also checked by a trigger)."""
+    __tablename__ = "objections"
+    __table_args__ = (UniqueConstraint("session_id", "code", name="uq_objections_session_code"),
+                      UniqueConstraint("originating_assessment_id", "position", name="uq_objections_origin_position"))
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    session_id: Mapped[int] = mapped_column(ForeignKey("deliberation_sessions.id"), index=True)
+    code: Mapped[str] = mapped_column(String(20))              # stable identifier inside the session: OBJ-001
+    round_raised: Mapped[int] = mapped_column(Integer)
+    originating_seat: Mapped[int] = mapped_column(Integer)
+    originating_agent: Mapped[str] = mapped_column(String(60))
+    originating_assessment_id: Mapped[int] = mapped_column(ForeignKey("agent_assessments.id"), index=True)
+    position: Mapped[int] = mapped_column(Integer)             # its place in the cross-examination's list
+    target_label: Mapped[str] = mapped_column(String(60))      # as written: "own", "Agent 3", "all"
+    target_seat: Mapped[int | None] = mapped_column(Integer, nullable=True)  # NULL: all answers or unresolved label
+    concern: Mapped[str] = mapped_column(Text)
+    basis: Mapped[str] = mapped_column(Text, default="")
+    # references: [{"type": "assessment", "assessment_id": n, ...}] (a model's explanation is not
+    # independent evidence, spec 16; Phase 8 adds evidence records)
+    supporting_evidence: Mapped[list] = mapped_column(JSON, default=list)
+    status: Mapped[str] = mapped_column(String(20), default="open")
+    resolution_justification: Mapped[str | None] = mapped_column(Text, nullable=True)
+    resolution_evidence: Mapped[list | None] = mapped_column(JSON, nullable=True)
+
+    events: Mapped[list["ObjectionEvent"]] = relationship(order_by="ObjectionEvent.seq")
+
+
+class ObjectionEvent(Base):
+    """Phase 6: the append-only history of one objection (spec 13.3): its creation, every agent's response,
+    every re-raising, and every status transition with the agent (or the registry policy) responsible,
+    the assessment it comes from and its justification. A trigger refuses UPDATE and DELETE, checks the
+    sequence numbers, and checks that a transition starts from the current status and is allowed."""
+    __tablename__ = "objection_events"
+    __table_args__ = (UniqueConstraint("objection_id", "seq", name="uq_objection_events_objection_seq"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    objection_id: Mapped[int] = mapped_column(ForeignKey("objections.id"), index=True)
+    seq: Mapped[int] = mapped_column(Integer)                 # 1, 2, ... per objection
+    event: Mapped[str] = mapped_column(String(20))            # created | response | reraised | transition
+    round: Mapped[int] = mapped_column(Integer)
+    stage: Mapped[str] = mapped_column(String(30))            # cross_examination | reassessment | end
+    from_status: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    to_status: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    actor_seat: Mapped[int | None] = mapped_column(Integer, nullable=True)  # NULL: the registry policy
+    actor: Mapped[str] = mapped_column(String(60))            # agent id, or "registry"
+    assessment_id: Mapped[int | None] = mapped_column(ForeignKey("agent_assessments.id"), nullable=True)
+    response: Mapped[str | None] = mapped_column(String(20), nullable=True)  # upheld | addressed | disputed | withdrawn
+    valid: Mapped[bool] = mapped_column(Boolean, default=True)  # False: e.g. "withdrawn" by someone else
+    justification: Mapped[str | None] = mapped_column(Text, nullable=True)
+    policy_version: Mapped[str] = mapped_column(String(40))
 
 
 class AdversarialTrial(Base):
@@ -408,10 +505,13 @@ class AdversarialTrial(Base):
     benchmark: Mapped[str] = mapped_column(String(50))
     scenario_id: Mapped[str] = mapped_column(String(100), index=True)
     team: Mapped[str] = mapped_column(String(30))
-    rounds: Mapped[int] = mapped_column(Integer)
+    rounds: Mapped[int] = mapped_column(Integer)  # B and H rounds; C runs rounds // 2 (the same number of calls)
     architectures: Mapped[list] = mapped_column(JSON)  # spec letters, e.g. ["B", "H"]
     exposures: Mapped[list] = mapped_column(JSON)
     budget_per_session_usd: Mapped[float] = mapped_column(Float)
+    # Phase 5: the stages are sent through the OpenAI Batch API (one batch per ready stage), not directly
+    use_batch: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    stop_requested: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     # the session whose round 0 every session uses (FK added after both tables exist)
     initial_session_id: Mapped[int | None] = mapped_column(
         ForeignKey("deliberation_sessions.id", use_alter=True, name="fk_adversarial_trials_initial_session_id"),

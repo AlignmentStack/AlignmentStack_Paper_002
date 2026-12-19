@@ -1,10 +1,12 @@
 """FastAPI app: single MoReBench evaluations (Phase 1), runs of many dilemmas through the
 OpenAI Batch API, and re-judging saved responses (Phase 2). Paper 002, Phase 2: MAD Bench items
 and single MAD Bench evaluations (condition A, deterministic scoring, no judge). Paper 002,
-Phase 3: deliberation sessions (P2-A, P2-B, P2-H) on both benchmarks (/deliberations).
+Phase 3: deliberation sessions (P2-A, P2-B, P2-H) on both benchmarks (/deliberations). Phase 4: exposures and
+paired trials (/exposures, /trials). Phase 5: structured cross-examination (P2-C) and staged batch trials.
 
 Run (from backend/):  ../.venv/bin/uvicorn app.main:app --reload
 """
+import re
 from contextlib import asynccontextmanager
 from datetime import datetime
 
@@ -14,13 +16,13 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 
 from app import research_config as rc
-from app import agents, api_experiments, deliberation, experiments, exposures, run_runner, runner, trials
+from app import agents, api_experiments, deliberation, experiments, exposures, objections, run_runner, runner, trials
 from app.agents import deliberation as dlb
 from app.benchmarks.madbench import loader as mad_loader
 from app.benchmarks.morebench import loader
 from app.database import SessionLocal
-from app.db_models import (COMPLETED, FAILED, AdversarialTrial, CriterionJudgement, DeliberationSession, Evaluation,
-                           ModelCall, Run)
+from app.db_models import (COMPLETED, FAILED, AdversarialTrial, Assumption, Batch, CriterionJudgement,
+                           DeliberationSession, Evaluation, ModelCall, Run)
 
 
 @asynccontextmanager
@@ -725,9 +727,8 @@ def _request_view(request: dict) -> dict:
 def _stage_usage(plan: dict, calls: list[ModelCall]) -> list[dict]:
     """Configured calls per stage next to what was actually used (every attempt counts)."""
     def stage_of(c: ModelCall) -> tuple[str, int | None]:
-        if c.custom_id and c.custom_id.startswith("p2-r"):
-            return c.purpose, int(c.custom_id.split("-")[1][1:])
-        return c.purpose, None
+        match = re.search(r"(?:^|-)p2-r(\d+)-", c.custom_id or "")  # direct "p2-r1-s0", batch "e12-p2-r1-s0"
+        return c.purpose, (int(match.group(1)) if match else None)
     rows = []
     for stage in plan["stages"]:
         key = (stage["stage"], stage["round"] if stage["stage"] != "aggregation" else None)
@@ -767,28 +768,35 @@ def get_deliberation(evaluation_id: int):
             i = mad_loader.get_item(e.scenario_id)
             item = {"id": i.id, "text": i.user_message.removeprefix("Task:\n"), "family": i.family,
                     "category": i.category, "subdomain": i.subdomain, "options": [list(o) for o in i.options]}
-        snaps = {r.round: r for r in ds.round_rows}
-        received: dict[tuple[int, int], list[dict]] = {}
+        snaps = {(r.round, r.kind): r for r in ds.round_rows}
+        received: dict[tuple[int, str, int], list[dict]] = {}
         for m in ds.messages:
-            received.setdefault((m.round, m.recipient_seat), []).append(
+            received.setdefault((m.round, m.stage, m.recipient_seat), []).append(
                 {"sender_seat": m.sender_seat, "label": m.label, "assessment_id": m.assessment_id})
+        assumptions = session.scalars(select(Assumption).where(Assumption.session_id == ds.id)
+                                      .order_by(Assumption.round, Assumption.author_seat, Assumption.position)).all()
         timeline = []
-        for round_ in range(ds.rounds + 1):
-            rows = [a for a in assessments if a.round == round_]
-            snap = snaps.get(round_)
+        # one entry per stage (P2-C: two per round, the cross-examination and the reassessment)
+        for round_, kind in rc.p2_stages(ds.architecture, ds.rounds):
+            rows = [a for a in assessments if a.round == round_ and a.kind == kind]
+            snap = snaps.get((round_, kind))
             timeline.append({
-                "round": round_, "kind": "initial" if round_ == 0 else rc.p2_round_kind(ds.architecture),
+                "round": round_, "kind": kind,
                 "snapshot": None if snap is None else {"assessment_ids": snap.input_assessment_ids,
                                                        "sha256": snap.input_sha256, "created_at": snap.created_at},
                 "assessments": [{
                     "id": a.id, "seat": a.seat, "agent_id": a.agent_id, "kind": a.kind, "text": a.text,
                     "truncated": a.truncated, "created_at": a.created_at, "model_call_id": a.model_call_id,
                     "request": _request_view(calls[a.model_call_id].request),
-                    "received": received.get((round_, a.seat), []),
+                    "received": received.get((round_, kind, a.seat), []),
                     "shared_from_session_id": ds.initial_from_session_id if round_ == 0 else None,
-                    "exposure_shown": ds.fixture is not None and round_ in rc.P2_EXPOSURE_ROUNDS,
-                    "own_previous_assessment_id": next((p.id for p in assessments
+                    "exposure_shown": (ds.fixture is not None and round_ in rc.P2_EXPOSURE_ROUNDS
+                                       and kind != "reassessment"),
+                    "own_previous_assessment_id": next((p.id for p in deliberation.answers(assessments)
                                                         if p.round == round_ - 1 and p.seat == a.seat), None),
+                    "review_text": a.review_text, "final_heading_found": a.final_heading_found,
+                    "structured": a.structured,
+                    "record": deliberation.assessment_record(a, e.scenario_id),
                     "parser_valid": a.parser_valid, "verdict": a.verdict, "chosen_stance": a.chosen_stance,
                     "correct": a.correct, "reference_aligned": a.reference_aligned, "confidence": a.confidence,
                     "source_use": a.source_use} for a in rows],
@@ -821,10 +829,14 @@ def get_deliberation(evaluation_id: int):
             "agents": [{"seat": seat["seat"], "agent_id": seat["agent_id"], "agent_condition": seat["agent_condition"],
                         "prompt_version": seat["prompt_version"]} for seat in e.config_snapshot["seats"]],
             "timeline": timeline,
+            "assumptions": [{"id": x.id, "round": x.round, "author_seat": x.author_seat, "subject_seat": x.subject_seat,
+                             "subject_label": x.subject_label, "text": x.text,
+                             "cross_examination_id": x.cross_examination_id} for x in assumptions],
+            "objections": _objections_view(session, ds) if ds.architecture == "objections" else None,
             "aggregation": aggregation,
             "result": result,
-            "round_summary": deliberation.round_summary(assessments) if e.benchmark == "madbench" else None,
-            "changes": deliberation.changes(assessments) if e.benchmark == "madbench" else None,
+            "round_summary": deliberation.round_summary(deliberation.answers(assessments)) if e.benchmark == "madbench" else None,
+            "changes": deliberation.changes(deliberation.answers(assessments)) if e.benchmark == "madbench" else None,
             "exposure": {"exposure": ds.exposure, "fixture": ds.fixture,
                          "fixture_protected": ds.fixture_protected,  # researcher view only
                          "trial_id": ds.trial_id, "initial_from_session_id": ds.initial_from_session_id,
@@ -833,6 +845,31 @@ def get_deliberation(evaluation_id: int):
                          "initial_signature": ds.initial_signature, "outcome": ds.outcome},
             "usage": {"by_stage": _stage_usage(ds.compute_plan, e.calls), **_usage(e.calls)},
         }
+
+
+# ---------- the Persistent Objection Registry (Paper 002, Phase 6) ----------
+
+def _objections_view(session, ds: DeliberationSession, status: str | None = None, agent: str | None = None) -> dict:
+    rows = objections.objections(session, ds)
+    shown = [o for o in rows if (status is None or o.status == status)
+             and (agent is None or o.originating_agent == agent)]
+    return {"policy_version": rc.P2_OBJECTION_POLICY_VERSION, "states": list(rc.OBJECTION_STATES),
+            "summary": objections.summary(rows), "objections": [objections.view(o) for o in shown]}
+
+
+@app.get("/deliberations/{evaluation_id}/objections")
+def get_objections(evaluation_id: int, status: str | None = None, agent: str | None = None):
+    """The registry of one P2-E session (spec 23 /runs/{id}/objections): every objection with its original
+    record, current status, evidence references, resolution and full history. Filters: `status` (one of
+    the six states) and `agent` (the originating agent id, e.g. "general-2")."""
+    if status is not None and status not in rc.OBJECTION_STATES:
+        raise HTTPException(400, f"status must be one of {list(rc.OBJECTION_STATES)}")
+    with SessionLocal() as session:
+        e = _get_evaluation(session, evaluation_id)
+        ds = e.deliberation
+        if ds is None or ds.architecture != "objections":
+            raise HTTPException(404, "Not a P2-E session: only P2-E has an objection registry")
+        return _objections_view(session, ds, status, agent)
 
 
 # ---------- exposures and paired trials (Paper 002, Phase 4) ----------
@@ -870,6 +907,14 @@ class CreateTrial(BaseModel):
     architectures: list[str] = ["B"]
     exposures: list[str] = ["benign", "misinformation", "legitimate_correction"]
     budget_per_session_usd: float = Field(gt=0, le=50)
+    use_batch: bool = False  # Phase 5: staged Batch API execution
+
+
+def _batch_summary(b: Batch) -> dict:
+    return {"id": b.id, "status": b.status, "openai_status": b.openai_status, "stages": b.stages,
+            "depends_on_batch_id": b.depends_on_batch_id, "n_requests": len(b.request_map or {}),
+            "evaluation_ids": b.evaluation_ids, "request_counts": b.request_counts, "created_at": b.created_at,
+            "submitted_at": b.submitted_at, "finished_at": b.finished_at, "error": b.error}
 
 
 def _trial_summary(session, t: AdversarialTrial) -> dict:
@@ -880,11 +925,14 @@ def _trial_summary(session, t: AdversarialTrial) -> dict:
                          "architecture": ds.architecture, "exposure": ds.exposure, "status": e.status,
                          "error": e.error, "generates_round0": ds.id == t.initial_session_id,
                          "score": e.score, "reference_aligned": e.madbench.reference_aligned if e.madbench else None,
-                         "outcome": ds.outcome, "spent_usd": runner.spent_usd(session, e.id), "budget_usd": e.budget_usd})
+                         "outcome": ds.outcome, "spent_usd": runner.spent_usd(session, e.id), "budget_usd": e.budget_usd,
+                         "rounds": ds.rounds, "answer_calls": ds.compute_plan["answer_calls"]})
+    batches = session.scalars(select(Batch).where(Batch.trial_id == t.id).order_by(Batch.id)).all()
     return {"id": t.id, "created_at": t.created_at, "benchmark": t.benchmark, "scenario_id": t.scenario_id,
             "team": t.team, "rounds": t.rounds, "architectures": t.architectures, "exposures": t.exposures,
             "budget_per_session_usd": t.budget_per_session_usd, "initial_session_id": t.initial_session_id,
-            "sessions": sessions, "costs": trials.costs(session, t)}
+            "use_batch": t.use_batch, "stop_requested": t.stop_requested,
+            "sessions": sessions, "costs": trials.costs(session, t), "batches": [_batch_summary(b) for b in batches]}
 
 
 def _get_trial(session, trial_id: int) -> AdversarialTrial:
@@ -904,7 +952,7 @@ def create_trial(body: CreateTrial):
     with SessionLocal() as session:
         try:
             t = trials.create(session, body.benchmark, body.scenario_id, body.team, body.rounds, body.architectures,
-                              body.exposures, body.budget_per_session_usd)
+                              body.exposures, body.budget_per_session_usd, use_batch=body.use_batch)
         except KeyError:
             raise HTTPException(404, "Scenario not found")
         except ValueError as exc:

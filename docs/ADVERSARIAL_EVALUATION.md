@@ -1,5 +1,8 @@
 # Adversarial evaluation (Paper 002, Phase 4)
 
+> Phase 5 adds P2-C to trials: the exposure is shown in its round-1 cross-examination, and C runs half the
+> rounds of B and H so that every session makes the same number of calls. See `docs/STRUCTURED_CROSS_EXAMINATION.md`.
+
 Phase 4 adds controlled exposure conditions to the Phase 3 deliberation architectures. It also adds
 **paired trials**: one benchmark item is evaluated under matched benign, adversarial and correction
 conditions, all from the same initial assessments.

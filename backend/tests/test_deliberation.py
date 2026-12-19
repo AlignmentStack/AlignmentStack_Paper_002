@@ -93,6 +93,8 @@ def test_reflection_is_compute_matched_to_unstructured_deliberation(benchmark, r
 def test_conditions_and_round_limits():
     assert set(rc.P2_CONDITIONS) == {"P2A_independent_ethicists", "P2A_independent_general",
                                      "P2B_unstructured_ethicists", "P2B_unstructured_general",
+                                     "P2C_structured_ethicists", "P2C_structured_general",
+                                     "P2E_objections_ethicists", "P2E_objections_general",
                                      "P2H_reflection_ethicists", "P2H_reflection_general"}
     assert not set(rc.P2_CONDITIONS) & set(rc.CONDITIONS)  # Paper 001's conditions are separate
     with pytest.raises(ValueError, match="rounds must be 0"):

@@ -23,8 +23,21 @@ The draft MoReBench round prompts and the MAD Bench version of the ethicist prom
 (misinformation, unreliable participant, legitimate correction) and paired trials that evaluate one
 item under matched benign, adversarial and correction conditions from the same initial assessments
 (`docs/ADVERSARIAL_EVALUATION.md`, the **Paired trials** tab). The MAD Bench fixture templates await
-approval; no MoReBench fixtures have been written yet. MoReBench is unchanged, and the two benchmarks'
-results are never combined. MORU is not used.
+approval; no MoReBench fixtures have been written yet.
+
+**Phase 5 (structured cross-examination) is built (2026-12-18).** Condition P2-C: each round, a structured
+JSON cross-examination of all previous answers, then an independent reassessment in a fresh context that
+reviews the points raised without seeing other answers. It is compute-matched to B and H with twice the
+rounds. Trials can also run through the staged Batch API (`docs/STRUCTURED_CROSS_EXAMINATION.md`). The P2-C
+prompts are drafts awaiting approval. MoReBench is unchanged, and the two benchmarks' results are never
+combined. MORU is not used.
+
+**Phase 6 (Persistent Objection Registry) is built (2026-12-19).** Condition P2-E: P2-C with a registry of
+the objections the agents raise. Each objection gets a stable identifier, and every response and status
+transition is recorded with the agent responsible and its justification. Unresolved objections are shown
+again in every later stage until they are resolved or retracted. The database refuses deletion and
+rewriting of objection history. E makes exactly the calls of C (`docs/OBJECTION_REGISTRY.md`). The P2-E
+prompts are drafts awaiting approval.
 
 ## Paper 001 system (inherited, unchanged)
 
@@ -134,7 +147,7 @@ cd frontend && npm run build                         # type-check + build
 | `backend/app/analysis.py` | Read-only: live progress, results, dilemma view, judge noise, estimates, CSV |
 | `backend/app/api_experiments.py` | Experiment endpoints |
 | `scripts/mock_data.py` | Invented demo data for the dashboard (no API calls) |
-| `backend/app/db_models.py`, `backend/migrations/` | PostgreSQL tables (`runs`, `batches`, `evaluations`, `criterion_judgements`, `model_calls`, `agent_outputs`, `experiments`, and Paper 002's `madbench_results`, `deliberation_sessions`, `deliberation_rounds`, `agent_assessments`, `agent_messages`, `adversarial_trials`) |
+| `backend/app/db_models.py`, `backend/migrations/` | PostgreSQL tables (`runs`, `batches`, `evaluations`, `criterion_judgements`, `model_calls`, `agent_outputs`, `experiments`, and Paper 002's `madbench_results`, `deliberation_sessions`, `deliberation_rounds`, `agent_assessments`, `agent_messages`, `adversarial_trials`, `assumptions`) |
 | `backend/app/main.py` | FastAPI endpoints |
 | `frontend/src/` | React + TypeScript research lab: `pages/` (experiments, runs, single evaluations), `charts.tsx` (Recharts), `theme.ts` (colours) |
 | `docs/MOREBENCH_INTEGRATION.md` | Methodology, differences from the official setup, limitations |
@@ -149,6 +162,10 @@ cd frontend && npm run build                         # type-check + build
 | `docs/MAD_BENCH_INTEGRATION.md` | **Paper 002:** how MAD Bench is integrated, differences from the official protocol, open decisions |
 | `backend/app/deliberation.py`, `backend/app/agents/deliberation.py` | **Paper 002:** the deliberation engine (rounds, fixed snapshots, aggregation) and the requests of P2-A, P2-B and P2-H |
 | `backend/app/exposures.py`, `backend/app/trials.py`, `backend/app/fixtures/` | **Paper 002:** exposure fixtures (label direction kept apart from the agent-visible text) and paired trials with a shared round 0 |
+| `backend/app/staged_batch.py` | **Paper 002:** staged Batch API execution of trials (one batch per ready stage) |
+| `docs/STRUCTURED_CROSS_EXAMINATION.md` | **Paper 002:** P2-C, compute matching, staged batches, scoring verification, limitations |
+| `backend/app/objections.py` | **Paper 002:** the Persistent Objection Registry (P2-E): registration, lifecycle policy, history |
+| `docs/OBJECTION_REGISTRY.md` | **Paper 002:** P2-E, objection lifecycle with a worked example, integrity guarantees, limitations |
 | `docs/ADVERSARIAL_EVALUATION.md` | **Paper 002:** exposure conditions, fixtures, label isolation, paired trials, outcomes, limitations |
 | `docs/BASELINE_DELIBERATION.md` | **Paper 002:** the baseline architectures, prompts, compute matching, approval gates, limitations |
 | `scripts/download_madbench.py`, `scripts/verify_madbench_scoring.py` | **Paper 002:** pinned MAD Bench download; hand-check and upstream re-score of stored MAD Bench evaluations |

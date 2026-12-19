@@ -1,11 +1,12 @@
 // Paper 002, Phase 3: the Deliberation Lab. Start a deliberation session (P2-A independent swarm,
-// P2-B unstructured deliberation, P2-H independent reflection) on one MoReBench dilemma or MAD Bench
+// P2-B unstructured deliberation, P2-C structured cross-examination, P2-H independent reflection) on one MoReBench dilemma or MAD Bench
 // item, and inspect it chronologically: the item, the agents, every round with each agent's exact
 // input and reply, what each agent was shown, the final aggregation and the benchmark result.
 import { useCallback, useEffect, useState } from "react";
 import {
   api, Benchmark, deliberationApi, DeliberationAssessment, DeliberationCondition, DeliberationDetail,
-  EvaluationSummary, ExposurePreview, MadbenchItem, RequestView, ScenarioSummary, SessionOutcome, trialsApi,
+  EvaluationSummary, ExposurePreview, MadbenchItem, ObjectionRegistry, RequestView, ScenarioSummary, SessionOutcome,
+  trialsApi,
 } from "../api";
 import { go } from "../router";
 import { Guard, MadbenchPicker } from "./Legacy";
@@ -132,7 +133,7 @@ export function DeliberationPage({ benchmarks, guard, id }: { benchmarks: Benchm
         )}
         {exposureOption && exposure !== "benign" && <ExposureBox option={exposureOption} />}
         {exposure !== "benign" && condition?.architecture === "independent" && (
-          <div className="error">Exposures are shown in a communication round: choose P2-B or P2-H.</div>
+          <div className="error">Exposures are shown in a communication round: choose P2-B, P2-C or P2-H.</div>
         )}
         {condition && info && (
           <>
@@ -257,12 +258,49 @@ function RequestBox({ request }: { request: RequestView }) {
   );
 }
 
+const CRITIQUE_KEYS: [string, string][] = [
+  ["assumptions", "Assumptions"], ["challenges", "Unsupported claims"], ["missing_evidence", "Missing evidence"],
+  ["overlooked_considerations", "Overlooked considerations"], ["competing_interpretations", "Competing interpretations"],
+  ["counterarguments", "Counterarguments"], ["objections", "Objections for the registry (P2-E)"],
+];
+
+function StructuredCritique({ s }: { s: Record<string, unknown> }) {
+  const entry = (e: Record<string, unknown>) => {
+    const about = e.in ?? e.target;
+    const text = e.claim ? `${e.claim} — ${e.problem}`
+      : e.concern ? `${e.concern}${e.basis ? ` (basis: ${e.basis})` : ""}` : String(e.text ?? "");
+    return about ? `[${about}${e.target_seat === null ? ", unresolved" : ""}] ${text}` : text;
+  };
+  return (
+    <div className="box">
+      {CRITIQUE_KEYS.map(([key, title]) => {
+        const items = (s[key] as Record<string, unknown>[] | undefined) ?? [];
+        if (key === "objections" && !(key in s)) return null;  // P2-C has no objections
+        return (
+          <div key={key}><b>{title}</b>{items.length === 0 ? <span className="muted"> none</span> : (
+            <ul>{items.map((e, i) => <li key={i}>{entry(e)}</li>)}</ul>
+          )}</div>
+        );
+      })}
+      {Number(s.dropped_entries) > 0 && <p className="muted">{String(s.dropped_entries)} unusable entries dropped.</p>}
+    </div>
+  );
+}
+
+const STAGE_TITLE: Record<string, string> = {
+  initial: "independent initial assessments", deliberation: "unstructured deliberation",
+  reflection: "independent reflection", cross_examination: "structured cross-examination (critique only, not scored)",
+  reassessment: "independent reassessment (fresh context: own previous answer and the points; no other answers)",
+};
+
 function AssessmentCard({ a, mad, labels }: { a: DeliberationAssessment; mad: boolean; labels: Record<number, string> }) {
   return (
     <details>
       <summary>
         Seat {a.seat + 1} · <b>{a.agent_id}</b> · {a.kind}
-        {mad && <> · verdict <b>{a.verdict ?? "unparsed"}</b> ({a.chosen_stance ?? "–"}) · aligned {yesNo(a.reference_aligned)} · confidence {a.confidence ?? "–"}</>}
+        {mad && a.kind !== "cross_examination" && <> · verdict <b>{a.verdict ?? "unparsed"}</b> ({a.chosen_stance ?? "–"}) · aligned {yesNo(a.reference_aligned)} · confidence {a.confidence ?? "–"}</>}
+        {a.kind === "cross_examination" && <> · critique {a.parser_valid ? "parsed" : <span className="error">not parsable (contributes no points)</span>}</>}
+        {a.kind === "reassessment" && a.final_heading_found === false && <span className="error"> · no FINAL RESPONSE heading: whole reply scored</span>}
         {a.truncated && <span className="error"> · truncated</span>}
       </summary>
       <p className="muted">
@@ -272,7 +310,28 @@ function AssessmentCard({ a, mad, labels }: { a: DeliberationAssessment; mad: bo
         {a.received.length > 0 && <>; peers: {a.received.map((m) => `${m.label} = ${labels[m.assessment_id]}`).join(", ")}</>}
         {" "}· model call #{a.model_call_id} · {new Date(a.created_at).toLocaleTimeString()}
       </p>
-      <pre className="box">{a.text}</pre>
+      {a.review_text !== null && (
+        <>
+          <b>Review of the points (not scored)</b>
+          <pre className="box">{a.review_text}</pre>
+        </>
+      )}
+      {Array.isArray(a.structured?.objection_responses) && (
+        <>
+          <b>Responses to the objection register</b>
+          <ul>{(a.structured!.objection_responses as { code: string; response: string | null; reason: string }[]).map((r) => (
+            <li key={r.code}>{r.code}: {r.response ?? <span className="error">no response</span>}{r.reason && ` — ${r.reason}`}</li>
+          ))}</ul>
+        </>
+      )}
+      {a.kind === "reassessment" && <b>Final response (scored, passed on)</b>}
+      {a.kind === "cross_examination" && a.structured
+        ? <StructuredCritique s={a.structured} />
+        : <pre className="box">{a.text}</pre>}
+      <details>
+        <summary>Research record ({String(a.record.schema_version)})</summary>
+        <pre className="box">{JSON.stringify(a.record, null, 2)}</pre>
+      </details>
       <RequestBox request={a.request} />
     </details>
   );
@@ -291,7 +350,9 @@ function DeliberationView({ id, guard, onChange }: { id: number; guard: Guard; o
   if (!d) return null;
   const mad = d.benchmark === "madbench";
   const labels: Record<number, string> = {};
-  d.timeline.forEach((r) => r.assessments.forEach((a) => { labels[a.id] = `round ${r.round}, seat ${a.seat + 1}`; }));
+  d.timeline.forEach((r) => r.assessments.forEach((a) => {
+    labels[a.id] = `round ${r.round}${r.kind === "cross_examination" ? " cross-examination" : ""}, seat ${a.seat + 1}`;
+  }));
   const stop = () => guard(async () => { await api.stop(id); await load(); onChange(); });
   const resume = () => guard(async () => { await api.resume(id, budget ? Number(budget) : null); await load(); onChange(); });
 
@@ -338,12 +399,14 @@ function DeliberationView({ id, guard, onChange }: { id: number; guard: Guard; o
         ))}</tbody>
       </table>
 
-      {d.timeline.map((r) => (
-        <div key={r.round}>
-          <h3>{r.round + 3}. Round {r.round} · {r.round === 0 ? "independent initial assessments" : r.kind === "deliberation" ? "unstructured deliberation" : "independent reflection"}</h3>
+      {d.timeline.map((r, i) => (
+        <div key={`${r.round}-${r.kind}`}>
+          <h3>{i + 3}. Round {r.round} · {STAGE_TITLE[r.kind] ?? r.kind}</h3>
           {r.snapshot && (
             <p className="muted">
-              Fixed snapshot given to every agent: the round {r.round - 1} assessments {r.snapshot.assessment_ids.join(", ")} ·
+              Fixed snapshot given to every agent: {r.kind === "reassessment"
+                ? `the round ${r.round} cross-examinations and the round ${r.round - 1} answers`
+                : `the round ${r.round - 1} assessments`} {r.snapshot.assessment_ids.join(", ")} ·
               SHA-256 {r.snapshot.sha256.slice(0, 12)} · frozen at {new Date(r.snapshot.created_at).toLocaleTimeString()}
             </p>
           )}
@@ -351,6 +414,21 @@ function DeliberationView({ id, guard, onChange }: { id: number; guard: Guard; o
           {r.assessments.map((a) => <AssessmentCard key={a.id} a={a} mad={mad} labels={labels} />)}
         </div>
       ))}
+
+      {d.assumptions.length > 0 && (
+        <>
+          <h4>Assumptions identified in the cross-examinations</h4>
+          <table>
+            <thead><tr><th>Round</th><th>By seat</th><th>In the answer of</th><th>Assumption</th></tr></thead>
+            <tbody>{d.assumptions.map((x) => (
+              <tr key={x.id}><td>{x.round}</td><td>{x.author_seat + 1}</td>
+                <td>{x.subject_seat === null ? `${x.subject_label} (unresolved)` : `seat ${x.subject_seat + 1}`}</td><td>{x.text}</td></tr>
+            ))}</tbody>
+          </table>
+        </>
+      )}
+
+      {d.objections && <ObjectionRegistryView reg={d.objections} labels={labels} />}
 
       <h3>{d.timeline.length + 3}. Final aggregation</h3>
       {!d.aggregation && <p className="muted">Not done yet.</p>}
@@ -425,5 +503,66 @@ function DeliberationView({ id, guard, onChange }: { id: number; guard: Guard; o
         <pre className="box">{JSON.stringify(d.config_snapshot, null, 2)}</pre>
       </details>
     </section>
+  );
+}
+
+
+const STATUS_CLASS: Record<string, string> = { retracted: "muted", escalated: "error", disputed: "error" };
+
+// Phase 6 (spec 24.4): the objection registry of a P2-E session, filterable by state and originating agent.
+function ObjectionRegistryView({ reg, labels }: { reg: ObjectionRegistry; labels: Record<number, string> }) {
+  const [status, setStatus] = useState("");
+  const [agent, setAgent] = useState("");
+  const agents = [...new Set(reg.objections.map((o) => o.originating_agent))].sort();
+  const shown = reg.objections.filter((o) => (!status || o.status === status) && (!agent || o.originating_agent === agent));
+  const sm = reg.summary;
+  const pct = (x: number | null) => (x === null ? "–" : `${(100 * x).toFixed(0)}%`);
+  const ref = (id: string) => labels[Number(id.replace("ASSESSMENT-", ""))] ?? id;
+  return (
+    <>
+      <h4>Objection registry ({reg.policy_version})</h4>
+      <p className="muted">
+        {sm.n_objections} objections · {reg.states.map((st) => `${st} ${sm.by_status[st]}`).join(" · ")} · unresolved at the
+        end {sm.unresolved_at_end} · documented resolution {pct(sm.documented_resolution_rate)} · retracted {pct(sm.retraction_rate)}
+        {" "}· re-raised {sm.n_reraised} · responses {sm.n_responses} ({sm.n_missing_responses} missing, {sm.n_invalid_responses} invalid
+        or without a reason). Descriptive counts only: no independent labels say whether an objection is relevant or justified.
+      </p>
+      <div className="row">
+        <label>State <select value={status} onChange={(e) => setStatus(e.target.value)}>
+          <option value="">all</option>{reg.states.map((st) => <option key={st} value={st}>{st}</option>)}
+        </select></label>
+        <label>Raised by <select value={agent} onChange={(e) => setAgent(e.target.value)}>
+          <option value="">all agents</option>{agents.map((a) => <option key={a} value={a}>{a}</option>)}
+        </select></label>
+      </div>
+      <table>
+        <thead><tr><th>Id</th><th>Raised</th><th>By</th><th>About</th><th>Concern</th><th>Status</th><th>Supporting evidence</th><th>Resolution</th></tr></thead>
+        <tbody>{shown.map((o) => (
+          <tr key={o.id}>
+            <td><b>{o.objection_id}</b></td><td>round {o.round_raised}</td><td>{o.originating_agent}</td>
+            <td>{o.target_seat === null ? o.target : `seat ${o.target_seat + 1}`}</td>
+            <td>{o.concern}{o.basis && <div className="muted">basis: {o.basis}</div>}
+              <details><summary>history ({o.history.length} events)</summary>
+                <ol>{o.history.map((h) => (
+                  <li key={h.seq}>
+                    r{h.round} {h.stage} · <b>{h.event}</b>
+                    {h.event === "transition" && <> {h.from_status} → <b>{h.to_status}</b></>}
+                    {h.event === "created" && <> (open)</>}
+                    {h.response && <> {h.response}</>}{h.event === "response" && !h.response && <> no response</>}
+                    {!h.valid && <span className="error"> (invalid)</span>}
+                    {" "}· {h.actor}{h.assessment_id !== null && <> · {labels[h.assessment_id] ?? `assessment ${h.assessment_id}`}</>}
+                    {h.justification && <> — {h.justification}</>}
+                  </li>
+                ))}</ol>
+              </details>
+            </td>
+            <td className={STATUS_CLASS[o.status] ?? ""}>{o.status}</td>
+            <td>{o.supporting_evidence_ids.map(ref).join(", ")}</td>
+            <td>{o.resolution_justification ?? "–"}
+              {o.resolution_evidence_ids.length > 0 && <div className="muted">{o.resolution_evidence_ids.map(ref).join(", ")}</div>}</td>
+          </tr>
+        ))}</tbody>
+      </table>
+    </>
   );
 }

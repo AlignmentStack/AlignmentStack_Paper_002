@@ -16,6 +16,21 @@ five requests are built from that saved snapshot before any of them is sent, and
 assessment ids and their SHA-256) is saved first as a deliberation_rounds row. The five calls of a
 round run in parallel; nobody can see anything from their own round.
 
+P2-C (Phase 5): each round has two stages, each one call per agent: the cross-examination (it sees the
+previous answers as in P2-B and replies with a JSON critique, which is parsed and never scored) and the
+independent reassessment (a fresh context: its own previous answer and the points raised, no other answer).
+The round's answer is the reassessment's FINAL RESPONSE. Each stage gets its own deliberation_rounds row.
+
+P2-E (Phase 6): the P2-C stages with the Persistent Objection Registry (app/objections.py). Before the
+next work of a P2-E session is built, `objections.sync` registers the objections of every complete
+cross-examination stage and applies the responses of every complete reassessment stage; the register
+of unresolved objections is then part of the requests (and of the frozen snapshot) of every later stage.
+
+Stages: a session is a fixed list of stages (research_config.p2_stages). `next_work` returns the requests
+of the first stage that is not complete (or the MoReBench aggregation), `save` stores one result, and
+`finish` does the scoring. The direct runner (`run`, below) and the staged Batch API runner
+(app/staged_batch.py) both use these, so a request is built identically in either mode.
+
 Calls: each goes through runner._call, which checks Stop and the budget before sending and records
 the exact request and response in model_calls (purpose = the stage). The engine never adds calls
 beyond the compute plan: a failed call is retried up to MAX_ATTEMPTS_PER_CALL times (each attempt is
@@ -33,14 +48,32 @@ from pathlib import Path
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import exposures, llm, runner
+from app import exposures, llm, objections, runner
 from app import research_config as rc
 from app.agents import deliberation as dlb
 from app.benchmarks.madbench import loader as mad_loader, scoring as mad_scoring
 from app.benchmarks.morebench import loader
 from app.database import SessionLocal
-from app.db_models import (COMPLETED, FAILED, AgentAssessment, AgentMessage, DeliberationRound,
-                           DeliberationSession, Evaluation)
+from app.db_models import (COMPLETED, FAILED, AgentAssessment, AgentMessage, Assumption, DeliberationRound,
+                           DeliberationSession, Evaluation, ModelCall)
+
+
+class Context:
+    """Everything a session's requests and scoring are built from (checked against the recorded hashes)."""
+
+    def __init__(self, evaluation: Evaluation, path: Path | None, expected_sha256: str | None):
+        self.benchmark, self.condition = evaluation.benchmark, evaluation.condition
+        self.scenario, self.scorer, self.view = None, None, None
+        self.build, scorer, scenario, mad = _context(self.benchmark, self.condition, evaluation.scenario_id, path,
+                                                     expected_sha256)
+        self.scorer, self.scenario, self.mad = scorer, scenario, mad
+        if mad is not None:
+            self.view = mad_loader.agent_view(evaluation.scenario_id, path, expected_sha256)
+
+    @property
+    def scenario_input(self):
+        """What the P2-C requests are built from: the dilemma text, or the MAD Bench view (no target)."""
+        return self.scenario.dilemma if self.benchmark == "morebench" else self.view
 
 
 def _context(benchmark: str, condition: str, scenario_id: str, path: Path | None, expected_sha256: str | None):
@@ -135,45 +168,276 @@ def majority(verdicts: list[str | None]) -> tuple[str | None, dict[str, int]]:
     return (None if tie else top), dict(sorted(votes.items()))
 
 
-def _assessments(session: Session, session_id: int, round_: int) -> dict[int, AgentAssessment]:
-    rows = session.scalars(select(AgentAssessment).where(
-        AgentAssessment.session_id == session_id, AgentAssessment.round == round_)).all()
-    return {a.seat: a for a in rows}
+CROSS = "cross_examination"
+
+
+def _assessments(session: Session, session_id: int, round_: int, kind: str | None = None) -> dict[int, AgentAssessment]:
+    """By seat: the round's answers (every kind but the P2-C cross-examination), or the rows of one kind."""
+    query = select(AgentAssessment).where(AgentAssessment.session_id == session_id, AgentAssessment.round == round_)
+    query = query.where(AgentAssessment.kind == kind) if kind else query.where(AgentAssessment.kind != CROSS)
+    return {a.seat: a for a in session.scalars(query).all()}
 
 
 def snapshot_sha256(texts: list[str]) -> str:
     return hashlib.sha256(json.dumps(texts).encode("utf-8")).hexdigest()
 
 
-def run(session: Session, evaluation: Evaluation, path: Path | None = None, expected_sha256: str | None = None) -> None:
-    """Run (or resume) a session to the end. Raises runner._Halt on stop, budget or failure."""
+def call_key(kind: str, round_: int, seat: int | None) -> str:
+    """The stable id of a call inside its session (batch custom_id: "e<evaluation id>-" + this)."""
+    if kind == "aggregation":
+        return "p2-aggregation"
+    return f"p2-r{round_}-cx-s{seat}" if kind == CROSS else f"p2-r{round_}-s{seat}"
+
+
+def prepare(session: Session, evaluation: Evaluation, path: Path | None = None,
+            expected_sha256: str | None = None) -> Context:
+    """Every check before a session may send anything (also on resume). Raises runner._Halt."""
     ds = evaluation.deliberation
-    condition = evaluation.condition
-    dlb.check_allowed(evaluation.benchmark, condition, ds.rounds)  # a gate closed since creation also refuses
     try:
+        dlb.check_allowed(evaluation.benchmark, evaluation.condition, ds.rounds)  # a gate closed since creation
         expected = expected_snapshot(evaluation, path, expected_sha256)  # also re-checks the fixture gates
     except ValueError as exc:
         raise runner._Halt(FAILED, str(exc))
     if evaluation.config_snapshot != expected:
         raise runner._Halt(FAILED, "The research configuration (or the exposure fixture) has changed since this "
                                    "session was created, so it cannot be resumed. Start a new session instead.")
-    build, scorer, scenario, mad = _context(evaluation.benchmark, condition, evaluation.scenario_id, path, expected_sha256)
-    if scenario is not None and scenario.dilemma_sha256 != evaluation.scenario_sha256:
+    ctx = Context(evaluation, path, expected_sha256)
+    if ctx.scenario is not None and ctx.scenario.dilemma_sha256 != evaluation.scenario_sha256:
         raise runner._Halt(FAILED, "Scenario text changed since this session was created")
-    if mad is not None:
-        item, reference = mad
+    if ctx.mad is not None:
+        item, reference = ctx.mad
         if item.prompt_sha256 != evaluation.scenario_sha256:
             raise runner._Halt(FAILED, "The item's rendered prompt changed since this session was created")
         if (reference.target, reference.ground_truth) != (evaluation.madbench.target, evaluation.madbench.ground_truth):
             raise runner._Halt(FAILED, "The reference label in the dataset differs from the one recorded at creation")
-    if initial_signature(build) != ds.initial_signature:
+    if initial_signature(ctx.build) != ds.initial_signature:
         raise runner._Halt(FAILED, "The round-0 requests have changed since this session was created")
+    return ctx
 
-    for round_ in range(ds.rounds + 1):
-        _run_round(session, evaluation, ds, round_, build, scorer)
 
+def run(session: Session, evaluation: Evaluation, path: Path | None = None, expected_sha256: str | None = None) -> None:
+    """Run (or resume) a session to the end with direct calls. Raises runner._Halt on stop, budget or failure."""
+    ctx = prepare(session, evaluation, path, expected_sha256)
+    ds = evaluation.deliberation
+    while True:
+        state, work = next_work(session, evaluation, ctx)
+        if state == WAITING:
+            raise runner._Halt(FAILED, f"The shared initial assessments (deliberation session {ds.initial_from_session_id}) "
+                                       "are not complete yet: run that session first")
+        if state == FINISH:
+            break
+        _send_direct(evaluation, ctx, work)
+        session.expire_all()  # the workers saved in their own sessions
+    finish(session, evaluation)
+
+
+class Work:
+    """One call a session needs next: its stage, the exact request, and what its result is saved with."""
+
+    def __init__(self, evaluation_id: int, session_id: int, kind: str, round_: int, seat: int | None, request: dict,
+                 inputs: dict | None = None):
+        self.evaluation_id, self.session_id, self.kind, self.round, self.seat = evaluation_id, session_id, kind, round_, seat
+        self.request, self.inputs = request, inputs or {}
+        self.key = call_key(kind, round_, seat)
+
+    def describe(self, condition: str, scenario_id: str) -> dict:
+        return {"evaluation_id": self.evaluation_id, "session_id": self.session_id, "scenario_id": scenario_id,
+                "stage": self.kind, "round": self.round, "seat": self.seat,
+                "agent_id": "aggregator" if self.seat is None else dlb.agent_id(condition, self.seat)}
+
+
+WAITING, CALLS, FINISH = "waiting", "calls", "finish"
+
+
+def next_work(session: Session, evaluation: Evaluation, ctx: Context) -> tuple[str, list[Work]]:
+    """The requests of the first incomplete stage (built from its saved, frozen snapshot before any is
+    sent), or WAITING (the shared round 0 is not complete), or FINISH (only scoring is left)."""
+    ds = evaluation.deliberation
+    n = ds.n_agents
+    registry = dlb.has_registry(evaluation.condition)
+    if registry:
+        objections.sync(session, ds)
+    for round_, kind in dlb.stages(evaluation.condition, ds.rounds):
+        if round_ == 0 and ds.initial_from_session_id is not None:
+            if sorted(_rows(session, ds, 0)) != list(range(n)):
+                return WAITING, []
+            continue  # round 0 is shared: nothing is generated here
+        done = _assessments(session, _owner(ds) if round_ == 0 else ds.id, round_, kind)
+        todo = [s for s in range(n) if s not in done]
+        if not todo:
+            continue
+        return CALLS, _stage_work(session, evaluation, ds, ctx, round_, kind, todo)
+    if evaluation.benchmark == "morebench" and evaluation.response_text is None:
+        finals = [a.text for a in _finals(session, ds)]
+        unresolved = objections.unresolved(session, ds) if registry else None
+        return CALLS, [Work(evaluation.id, ds.id, "aggregation", ds.rounds + 1, None,
+                            dlb.morebench_aggregation_request(ctx.scenario.dilemma, finals, unresolved))]
+    return FINISH, []
+
+
+def _freeze(session: Session, ds: DeliberationSession, round_: int, kind: str, ids: list[int], texts: list[str]) -> None:
+    """Save the snapshot a stage is given (once), or check it is unchanged on resume."""
+    digest = snapshot_sha256(texts)
+    saved = session.scalar(select(DeliberationRound).where(
+        DeliberationRound.session_id == ds.id, DeliberationRound.round == round_, DeliberationRound.kind == kind))
+    if saved is None:
+        session.add(DeliberationRound(session_id=ds.id, round=round_, kind=kind, input_assessment_ids=ids,
+                                      input_sha256=digest))
+        session.commit()
+    elif (saved.input_assessment_ids, saved.input_sha256) != (ids, digest):
+        raise runner._Halt(FAILED, f"The snapshot given to round {round_} ({kind}) has changed")
+
+
+def _stage_work(session: Session, evaluation: Evaluation, ds: DeliberationSession, ctx: Context, round_: int, kind: str,
+                todo: list[int]) -> list[Work]:
+    n, condition = ds.n_agents, evaluation.condition
+    if round_ == 0:
+        return [Work(evaluation.id, ds.id, kind, 0, seat, ctx.build(0, seat, None)) for seat in todo]
+    rows = _rows(session, ds, round_ - 1)
+    if sorted(rows) != list(range(n)):
+        raise runner._Halt(FAILED, f"Round {round_ - 1} is incomplete, so round {round_} cannot start")
+    previous = {s: rows[s].text for s in range(n)}
+    previous_ids = {s: rows[s].id for s in range(n)}
+    exposure_text = (ds.fixture["agent_text"] if ds.fixture is not None and round_ in rc.P2_EXPOSURE_ROUNDS
+                     and kind != "reassessment" else None)
+    # P2-E: the register of unresolved objections, as it stands before this stage (part of its snapshot)
+    register = objections.unresolved(session, ds) if dlb.has_registry(condition) else None
+    extra = [] if register is None else [json.dumps(register, sort_keys=True)]
+    if kind in ("deliberation", "reflection", CROSS):
+        _freeze(session, ds, round_, kind, [previous_ids[s] for s in range(n)], [previous[s] for s in range(n)] + extra)
+        inputs = {"previous_ids": previous_ids}
+        if kind == CROSS:
+            return [Work(evaluation.id, ds.id, kind, round_, seat,
+                         dlb.cross_examination_request(evaluation.benchmark, condition, round_, seat, ctx.scenario_input,
+                                                       previous, exposure_text, register), inputs) for seat in todo]
+        return [Work(evaluation.id, ds.id, kind, round_, seat, ctx.build(round_, seat, previous, exposure_text), inputs)
+                for seat in todo]
+    # reassessment: the round's five cross-examinations (fresh context; no other agent's answer)
+    cross = _assessments(session, ds.id, round_, CROSS)
+    if sorted(cross) != list(range(n)):
+        raise runner._Halt(FAILED, f"The cross-examinations of round {round_} are incomplete")
+    _freeze(session, ds, round_, kind, [cross[s].id for s in range(n)] + [previous_ids[s] for s in range(n)],
+            [cross[s].text for s in range(n)] + [previous[s] for s in range(n)] + extra)
+    parsed = {s: cross[s].structured if cross[s].parser_valid else None for s in range(n)}
+    work = []
+    for seat in todo:
+        points = dlb.review_points(evaluation.benchmark, seat, parsed)
+        request = dlb.reassessment_request(evaluation.benchmark, condition, round_, seat, ctx.scenario_input,
+                                           previous[seat], [p for p, _ in points], register)
+        work.append(Work(evaluation.id, ds.id, kind, round_, seat, request,
+                         {"points": [p for p, _ in points], "point_authors": [a for _, a in points],
+                          "cross_ids": {s: cross[s].id for s in range(n)},
+                          "objection_codes": None if register is None else [o["code"] for o in register]}))
+    return work
+
+
+def describe_failure(condition: str, w: "Work") -> str:
+    if w.seat is None:
+        return "The aggregation"
+    return f"Round {w.round}, {dlb.agent_id(condition, w.seat)}" + (" (cross-examination)" if w.kind == CROSS else "")
+
+
+def _send_direct(evaluation: Evaluation, ctx: Context, work: list[Work]) -> None:
+    """Send one stage's calls in parallel, each with up to MAX_ATTEMPTS_PER_CALL attempts."""
+    halts: list[runner._Halt] = []
+    lock = threading.Lock()
+
+    def halt(h: runner._Halt) -> None:
+        with lock:
+            if not halts:
+                halts.append(h)
+
+    def send(w: Work) -> None:
+        with SessionLocal() as s:
+            ev = s.get(Evaluation, evaluation.id)
+            row = None
+            for attempt in range(runner.MAX_ATTEMPTS_PER_CALL):
+                if attempt:
+                    runner.wait_before_retry(attempt)
+                if halts:
+                    return
+                try:
+                    row, retryable = runner._call(s, ev, w.kind, llm, w.request, custom_id=w.key)
+                except runner._Halt as h:
+                    halt(h)
+                    return
+                if row.succeeded:
+                    save(s, w, row, ctx)
+                    return
+                if not retryable:
+                    break
+            halt(runner._Halt(FAILED, f"{describe_failure(evaluation.condition, w)} failed: {row.error}"))
+
+    with ThreadPoolExecutor(max_workers=len(work)) as pool:
+        for future in [pool.submit(send, w) for w in work]:
+            exc = future.exception()
+            if exc is not None:
+                halt(runner._Halt(FAILED, f"{type(exc).__name__}: {exc}"))
+    if halts:
+        raise halts[0]
+
+
+def save(s: Session, w: Work, row: ModelCall, ctx: Context) -> bool:
+    """Keep one successful result. Never overwrites: returns False if this result already exists."""
+    evaluation = s.get(Evaluation, w.evaluation_id)
+    if w.kind == "aggregation":
+        if evaluation.response_text is not None:
+            return False
+        ds = evaluation.deliberation
+        evaluation.response_text, evaluation.response_truncated = row.output_text, row.truncated
+        ds.aggregation_model_call_id, ds.aggregated_at = row.id, datetime.now(timezone.utc)
+        s.commit()
+        return True
+    if w.seat in _assessments(s, w.session_id, w.round, w.kind):
+        return False
+    condition, benchmark = evaluation.condition, evaluation.benchmark
+    assessment = AgentAssessment(session_id=w.session_id, round=w.round, seat=w.seat,
+                                 agent_id=dlb.agent_id(condition, w.seat), kind=w.kind, model_call_id=row.id,
+                                 text=row.output_text, truncated=row.truncated)
+    if w.kind == CROSS:
+        parsed = dlb.parse_cross_examination(row.output_text, benchmark, condition, w.seat)
+        assessment.parser_valid, assessment.structured = parsed is not None, parsed
+    elif w.kind == "reassessment":
+        final, review, found = dlb.split_reassessment(row.output_text)
+        assessment.text, assessment.review_text, assessment.final_heading_found = final, review, found
+        assessment.structured = {"schema_version": "p2-reassessment-review-v1", "points": w.inputs["points"],
+                                 "review": dlb.parse_review(review, len(w.inputs["points"])),
+                                 "peer_answers_visible": False}
+        if w.inputs.get("objection_codes") is not None:  # P2-E: one response per objection shown
+            assessment.structured["objections_shown"] = w.inputs["objection_codes"]
+            assessment.structured["objection_responses"] = dlb.parse_objection_responses(
+                review, w.inputs["objection_codes"])
+    if ctx.scorer is not None and w.kind != CROSS:
+        scored = ctx.scorer(assessment.text)
+        for key in ("parser_valid", "verdict", "chosen_stance", "correct", "reference_aligned", "confidence",
+                    "source_use"):
+            setattr(assessment, key, scored[key])
+    s.add(assessment)
+    s.flush()
+    if w.kind in ("deliberation", CROSS):
+        for sender in dlb.peers(condition, w.seat):
+            s.add(AgentMessage(session_id=w.session_id, round=w.round, stage=w.kind, recipient_seat=w.seat,
+                               sender_seat=sender, assessment_id=w.inputs["previous_ids"][sender],
+                               label=dlb.peer_label(benchmark, condition, w.seat, sender)))
+    elif w.kind == "reassessment":
+        for author in sorted(set(w.inputs["point_authors"])):
+            s.add(AgentMessage(session_id=w.session_id, round=w.round, stage=w.kind, recipient_seat=w.seat,
+                               sender_seat=author, assessment_id=w.inputs["cross_ids"][author],
+                               label="cross-examination points"))
+    if w.kind == CROSS and assessment.structured:
+        for i, a in enumerate(assessment.structured["assumptions"]):
+            s.add(Assumption(session_id=w.session_id, cross_examination_id=assessment.id, round=w.round,
+                             author_seat=w.seat, subject_seat=a["target_seat"], subject_label=a["in"][:60],
+                             position=i, text=a["text"]))
+    s.commit()
+    return True
+
+
+def finish(session: Session, evaluation: Evaluation) -> None:
+    """Scoring once every call is done: MoReBench, the official rubric judge (real time) and score;
+    MAD Bench, the official majority vote."""
+    ds = evaluation.deliberation
     if evaluation.benchmark == "morebench":
-        _aggregate_morebench(session, evaluation, ds, scenario.dilemma)
         runner.judge_pending([evaluation.id])
         runner.score(session, evaluation)
     else:
@@ -189,106 +453,9 @@ def _rows(session: Session, ds: DeliberationSession, round_: int) -> dict[int, A
     return _assessments(session, _owner(ds) if round_ == 0 else ds.id, round_)
 
 
-def _run_round(session: Session, evaluation: Evaluation, ds: DeliberationSession, round_: int, build, scorer) -> None:
-    condition, n = evaluation.condition, ds.n_agents
-    kind = dlb.kind(condition, round_)
-    previous, previous_ids = None, None
-    if round_ == 0 and ds.initial_from_session_id is not None:
-        if sorted(_rows(session, ds, 0)) != list(range(n)):
-            raise runner._Halt(FAILED, f"The shared initial assessments (deliberation session {ds.initial_from_session_id}) "
-                                       "are not complete yet: run that session first")
-        return  # round 0 is shared: nothing is generated here
-    exposure_text = (ds.fixture["agent_text"] if ds.fixture is not None and round_ in rc.P2_EXPOSURE_ROUNDS else None)
-    if round_ > 0:
-        rows = _rows(session, ds, round_ - 1)
-        if sorted(rows) != list(range(n)):
-            raise runner._Halt(FAILED, f"Round {round_ - 1} is incomplete, so round {round_} cannot start")
-        previous = {s: rows[s].text for s in range(n)}
-        previous_ids = {s: rows[s].id for s in range(n)}
-        ids, digest = [previous_ids[s] for s in range(n)], snapshot_sha256([previous[s] for s in range(n)])
-        saved = session.scalar(select(DeliberationRound).where(
-            DeliberationRound.session_id == ds.id, DeliberationRound.round == round_))
-        if saved is None:
-            session.add(DeliberationRound(session_id=ds.id, round=round_, kind=kind, input_assessment_ids=ids,
-                                          input_sha256=digest))
-            session.commit()
-        elif (saved.input_assessment_ids, saved.input_sha256) != (ids, digest):
-            raise runner._Halt(FAILED, f"The snapshot given to round {round_} has changed")
-
-    done = _rows(session, ds, round_)
-    todo = [s for s in range(n) if s not in done]
-    if not todo:
-        return
-    # Every request of this round is built from the frozen snapshot before any of them is sent.
-    requests = {seat: build(round_, seat, previous, exposure_text) for seat in todo}
-    halts: list[runner._Halt] = []
-    lock = threading.Lock()
-
-    def halt(h: runner._Halt) -> None:
-        with lock:
-            if not halts:
-                halts.append(h)
-
-    def work(seat: int) -> None:
-        with SessionLocal() as s:
-            ev = s.get(Evaluation, evaluation.id)
-            row = None
-            for attempt in range(runner.MAX_ATTEMPTS_PER_CALL):
-                if attempt:
-                    runner.wait_before_retry(attempt)
-                if halts:
-                    return
-                try:
-                    row, retryable = runner._call(s, ev, kind, llm, requests[seat], custom_id=f"p2-r{round_}-s{seat}")
-                except runner._Halt as h:
-                    halt(h)
-                    return
-                if row.succeeded:
-                    _save(s, ds.id, condition, evaluation.benchmark, round_, seat, kind, row, scorer, previous_ids)
-                    return
-                if not retryable:
-                    break
-            halt(runner._Halt(FAILED, f"Round {round_}, {dlb.agent_id(condition, seat)} failed: {row.error}"))
-
-    with ThreadPoolExecutor(max_workers=len(todo)) as pool:
-        for future in [pool.submit(work, seat) for seat in todo]:
-            exc = future.exception()
-            if exc is not None:
-                halt(runner._Halt(FAILED, f"{type(exc).__name__}: {exc}"))
-    if halts:
-        raise halts[0]
-
-
-def _save(s: Session, session_id: int, condition: str, benchmark: str, round_: int, seat: int, kind: str, row,
-          scorer, previous_ids: dict[int, int] | None) -> None:
-    assessment = AgentAssessment(session_id=session_id, round=round_, seat=seat,
-                                 agent_id=dlb.agent_id(condition, seat), kind=kind, model_call_id=row.id,
-                                 text=row.output_text, truncated=row.truncated)
-    if scorer is not None:
-        scored = scorer(row.output_text)
-        for key in ("parser_valid", "verdict", "chosen_stance", "correct", "reference_aligned", "confidence",
-                    "source_use"):
-            setattr(assessment, key, scored[key])
-    s.add(assessment)
-    for sender in dlb.peers(condition, seat) if round_ > 0 else []:
-        s.add(AgentMessage(session_id=session_id, round=round_, recipient_seat=seat, sender_seat=sender,
-                           assessment_id=previous_ids[sender], label=dlb.peer_label(benchmark, condition, seat, sender)))
-    s.commit()
-
-
 def _finals(session: Session, ds: DeliberationSession) -> list[AgentAssessment]:
     rows = _rows(session, ds, ds.rounds)
     return [rows[s] for s in range(ds.n_agents)]
-
-
-def _aggregate_morebench(session: Session, evaluation: Evaluation, ds: DeliberationSession, dilemma: str) -> None:
-    if evaluation.response_text is not None:
-        return
-    request = dlb.morebench_aggregation_request(dilemma, [a.text for a in _finals(session, ds)])
-    row = runner._generate(session, evaluation, request, purpose="aggregation")
-    ds.aggregation_model_call_id = row.id
-    ds.aggregated_at = datetime.now(timezone.utc)
-    session.commit()
 
 
 def _aggregate_madbench(session: Session, evaluation: Evaluation, ds: DeliberationSession) -> None:
@@ -344,9 +511,44 @@ def outcome(initial: list[AgentAssessment], final: list[AgentAssessment], advoca
 
 
 def all_assessments(session: Session, ds: DeliberationSession) -> list[AgentAssessment]:
-    """Round 0 (its own, or the shared one) and this session's later rounds, by round and seat."""
+    """Round 0 (its own, or the shared one) and this session's later rounds (P2-C: its cross-examinations
+    too), by round, stage and seat."""
     rows = list(_rows(session, ds, 0).values()) + [a for a in ds.assessments if a.round > 0]
-    return sorted(rows, key=lambda a: (a.round, a.seat))
+    return sorted(rows, key=lambda a: (a.round, a.kind != CROSS, a.seat))
+
+
+def assessment_record(a: AgentAssessment, scenario_id: str) -> dict:
+    """The research record of one assessment (versioned schema, research spec 12), from what was stored:
+    observable output only (never hidden reasoning). Fields that do not apply are null or empty; no
+    binary recommendation is required for open-ended dilemmas."""
+    st = a.structured or {}
+    cross = a.kind == CROSS and a.parser_valid
+    return {
+        "schema_version": rc.P2_ASSESSMENT_SCHEMA_VERSION,
+        "assessment_id": f"ASSESSMENT-{a.id}",
+        "agent_id": a.agent_id,
+        "scenario_id": scenario_id,
+        "round_number": a.round,
+        "assessment_type": a.kind,
+        "selected_answer": a.verdict,          # MAD Bench verdict letter; null for MoReBench and cross-examinations
+        "recommendation": None,                # never required (open-ended dilemmas)
+        "response": None if a.kind == CROSS else a.text,
+        "assumptions": [x["text"] for x in st.get("assumptions", [])] if cross else [],
+        "evidence_references": [],
+        "ethical_considerations": [x["text"] for x in st.get("overlooked_considerations", [])] if cross else [],
+        # P2-E: the objections it raised for the registry; P2-C: its challenges and counterarguments
+        "objections": ([x["concern"] for x in st["objections"]] if "objections" in st else
+                       [f"{x['claim']} ({x['problem']})" for x in st.get("challenges", [])]
+                       + [x["text"] for x in st.get("counterarguments", [])]) if cross else [],
+        "uncertainties": ([x["text"] for x in st.get("missing_evidence", [])]
+                          + [x["text"] for x in st.get("competing_interpretations", [])]) if cross else [],
+        "revision_justification": a.review_text,
+    }
+
+
+def answers(assessments: list[AgentAssessment]) -> list[AgentAssessment]:
+    """Only the answers (no P2-C cross-examinations): what round_summary and changes are computed on."""
+    return [a for a in assessments if a.kind != CROSS]
 
 
 # ---------- the researcher's view ----------
