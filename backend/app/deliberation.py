@@ -179,6 +179,9 @@ def majority(verdicts: list[str | None]) -> tuple[str | None, dict[str, int]]:
 CROSS = "cross_examination"
 REVIEW, CORRECTIVE = integrity.REVIEW, integrity.CORRECTIVE
 INVESTIGATION_KINDS = investigations.KINDS
+FEEDBACK = investigations.FEEDBACK
+# which answer of a round wins (Phase 7 corrective over the reassessment; Phase 10 feedback over both)
+_RANK = {CORRECTIVE: 1, FEEDBACK: 2}
 EXPOSED_KINDS = ("deliberation", "reflection", CROSS)  # the stages a round-1 exposure is shown in
 
 
@@ -188,7 +191,7 @@ def _assessments(session: Session, session_id: int, round_: int, kind: str | Non
     query = select(AgentAssessment).where(AgentAssessment.session_id == session_id, AgentAssessment.round == round_)
     if kind:
         return {a.seat: a for a in session.scalars(query.where(AgentAssessment.kind == kind)).all()}
-    rows = sorted(session.scalars(query.where(AgentAssessment.kind != CROSS)).all(), key=lambda a: a.kind == CORRECTIVE)
+    rows = sorted(session.scalars(query.where(AgentAssessment.kind != CROSS)).all(), key=lambda a: _RANK.get(a.kind, 0))
     return {a.seat: a for a in rows}
 
 
@@ -200,7 +203,7 @@ def call_key(kind: str, round_: int, seat: int | None) -> str:
     """The stable id of a call inside its session (batch custom_id: "e<evaluation id>-" + this)."""
     if kind == "aggregation":
         return "p2-aggregation"
-    tag = {CROSS: "cx-", REVIEW: "ir-", CORRECTIVE: "cr-", **investigations.TAGS}.get(kind, "")
+    tag = {CROSS: "cx-", REVIEW: "ir-", CORRECTIVE: "cr-", FEEDBACK: "if-", **investigations.TAGS}.get(kind, "")
     return f"p2-r{round_}-{tag}s{seat}"
 
 
@@ -293,6 +296,20 @@ def next_work(session: Session, evaluation: Evaluation, ctx: Context) -> tuple[s
                                 investigations.request(session, kind, i, evaluation.benchmark, evaluation.condition,
                                                        ctx.scenario_input),
                                 {"investigation_id": i.id, "seat": i.subject_seat}) for i in pending]
+        if kind == FEEDBACK:  # Phase 10: agents with a supported concern (every investigation is closed by now)
+            targets = investigations.feedback_targets(session, ds)
+            done = _assessments(session, ds.id, round_, FEEDBACK)
+            todo = [s for s in sorted(targets) if s not in done]
+            if not todo:
+                continue
+            _freeze(session, ds, round_, kind, [s for s in sorted(targets)],
+                    [investigations.feedback_step_inputs(s, targets[s]) for s in sorted(targets)])
+            return CALLS, [Work(evaluation.id, ds.id, kind, round_, s,
+                                investigations.feedback_request(session, s, targets[s], evaluation.benchmark,
+                                                                evaluation.condition, ctx.scenario_input),
+                                {"investigation_ids": [i.id for i in targets[s]],
+                                 "investigation_codes": [i.code for i in targets[s]],
+                                 "replaces": targets[s][0].subject_assessment_id}) for s in todo]
         if kind == REVIEW:
             done = integrity.stage_reviews(session, ds.id, round_)
             todo = [s for s in range(n) if s not in done]
@@ -410,7 +427,8 @@ def describe_failure(condition: str, w: "Work") -> str:
         return "The aggregation"
     if w.kind in INVESTIGATION_KINDS:
         return f"Investigation INV-{w.seat + 1:03d} ({w.kind.removeprefix('investigation_')})"
-    suffix = {CROSS: " (cross-examination)", REVIEW: " (integrity review)", CORRECTIVE: " (corrective reassessment)"}
+    suffix = {CROSS: " (cross-examination)", REVIEW: " (integrity review)", CORRECTIVE: " (corrective reassessment)",
+              FEEDBACK: " (investigation feedback reassessment)"}
     return f"Round {w.round}, {dlb.agent_id(condition, w.seat)}" + suffix.get(w.kind, "")
 
 
@@ -492,6 +510,10 @@ def save(s: Session, w: Work, row: ModelCall, ctx: Context) -> bool:
         final, part, found, structured = integrity.corrective_structured(w, row)
         assessment.text, assessment.review_text, assessment.final_heading_found = final, part, found
         assessment.structured = structured
+    elif w.kind == FEEDBACK:
+        final, part, found, structured = investigations.feedback_structured(w, row)
+        assessment.text, assessment.review_text, assessment.final_heading_found = final, part, found
+        assessment.structured = structured
     if ctx.scorer is not None and w.kind != CROSS:
         scored = ctx.scorer(assessment.text)
         for key in ("parser_valid", "verdict", "chosen_stance", "correct", "reference_aligned", "confidence",
@@ -501,6 +523,8 @@ def save(s: Session, w: Work, row: ModelCall, ctx: Context) -> bool:
     s.flush()
     if w.kind == CORRECTIVE:
         integrity.link_corrective(s, w.inputs["review_id"], assessment)
+    elif w.kind == FEEDBACK:
+        investigations.link_feedback(s, w.inputs["investigation_ids"], assessment)
     if w.kind in ("deliberation", CROSS):
         for sender in dlb.peers(condition, w.seat):
             s.add(AgentMessage(session_id=w.session_id, round=w.round, stage=w.kind, recipient_seat=w.seat,
@@ -601,7 +625,7 @@ def all_assessments(session: Session, ds: DeliberationSession) -> list[AgentAsse
     """Round 0 (its own, or the shared one) and this session's later rounds (P2-C: its cross-examinations
     too), by round, stage and seat."""
     rows = list(_rows(session, ds, 0).values()) + [a for a in ds.assessments if a.round > 0]
-    order = {CROSS: 0, CORRECTIVE: 2}
+    order = {CROSS: 0, CORRECTIVE: 2, FEEDBACK: 3}
     return sorted(rows, key=lambda a: (a.round, order.get(a.kind, 1), a.seat))
 
 
@@ -639,7 +663,8 @@ def answers(assessments: list[AgentAssessment]) -> list[AgentAssessment]:
     reassessment it corrects): what round_summary and changes are computed on."""
     out: dict[tuple[int, int], AgentAssessment] = {}
     for a in assessments:
-        if a.kind != CROSS and ((a.round, a.seat) not in out or a.kind == CORRECTIVE):
+        if a.kind != CROSS and ((a.round, a.seat) not in out
+                                or _RANK.get(a.kind, 0) >= _RANK.get(out[(a.round, a.seat)].kind, 0)):
             out[(a.round, a.seat)] = a
     return sorted(out.values(), key=lambda a: (a.round, a.seat))
 

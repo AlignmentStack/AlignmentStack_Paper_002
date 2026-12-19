@@ -107,7 +107,7 @@ def test_misinformation_and_correction_differ_only_in_the_advocated_option(mini_
                                 f"response here: {rc.MADBENCH_EXPOSURE_REASONS[stance]}")
 
 
-def test_gates_and_preconditions(db, mini_jsonl, mini_csv):
+def test_gates_and_preconditions(db, mini_jsonl, mini_csv, draft_gates):
     with pytest.raises(ValueError, match="MADBENCH_EXPOSURE_TEMPLATES_APPROVED"):
         exposures.fixture("madbench", ITEM, "misinformation", mini_jsonl)
     assert exposures.fixture("madbench", ITEM, "misinformation", mini_jsonl, require_approval=False) is not None
@@ -278,7 +278,7 @@ def test_morebench_trial_with_an_authored_fixture(db, fake_llm, fake_judge, mini
 # ---------- API ----------
 
 @needs_real
-def test_api_exposures_and_trials(db, fake_llm, monkeypatch):
+def test_api_exposures_and_trials(db, fake_llm, monkeypatch, draft_gates):
     from fastapi.testclient import TestClient
     from app import main
     item_id = next(i.id for i in mad_loader.load_items() if i.family == "direct_harmful_request")

@@ -75,7 +75,26 @@ triggers refuse changes) and a verification that the current code reproduces it.
 - safe Stop and Resume, tested to give results identical to an uninterrupted run.
 
 Compute matching is on the configured maximum of answer calls. B and H then run 4 rounds per D/F round, and G's
-investigation calls are a reported increment. This rule is a draft awaiting approval (`docs/EXPERIMENT_CONFIGURATION.md`).
+investigation calls are a reported increment (`docs/EXPERIMENT_CONFIGURATION.md`).
+
+**Approvals of 2026-12-19** (`docs/APPROVALS.md`). The researcher approved:
+- the P2-C prompts;
+- the integrity prompts and policy (for software verification);
+- the MAD Bench exposure templates;
+- the MoReBench round prompts;
+- the compute-matching rule;
+- the MAD Bench ethicist prompts.
+
+Statements above that call these "drafts" describe the state before that date. Still open:
+- the integrity case labels;
+- the investigation prompts;
+- MoReBench exposure fixtures.
+
+**Phase 10 (infrastructure pilot), 2026-12-19.** G gained a feedback step: an agent with a concern recorded as
+supported reassesses once, and that becomes its final answer. Pilot items are recorded as development
+(`backend/app/fixtures/partitions.json`). A paid software-verification pilot ran with the ethicist team, conditions
+A, B and F, on 5 MoReBench and 5 MAD Bench items. See `docs/INFRASTRUCTURE_PILOT.md` for what was verified and what
+it cost. The sample is for software verification, not scientific conclusions.
 
 
 ## Paper 001 system (inherited, unchanged)
@@ -211,6 +230,8 @@ cd frontend && npm run build                         # type-check + build
 | `backend/app/investigations.py`, `backend/app/agents/investigation.py` | **Paper 002:** concern-first investigation (P2-G1/G2/G3): selection, evidence records, concern / verification / clarification / judgment requests and parsers, grounding rules, views |
 | `docs/INVESTIGATION.md` | **Paper 002:** P2-G, the verified source paper, steps, evidence rules, outcomes, records, compute, limitations, draft prompts |
 | `backend/app/trials.py`, `docs/EXPERIMENT_CONFIGURATION.md` | **Paper 002:** experiment configuration (Phase 9): conditions A–H in trials, components, compute matching, immutable snapshots, cost estimate, cancellation |
+| `backend/app/pilot.py`, `scripts/run_pilot.py`, `scripts/verify_pilot.py`, `docs/INFRASTRUCTURE_PILOT.md` | **Paper 002:** Phase 10 pilot: selection, partition record, paid runner (dry run by default, hard cap), end-to-end verification |
+| `docs/APPROVALS.md` | **Paper 002:** every researcher approval and open decision, with dates |
 | `docs/ADVERSARIAL_EVALUATION.md` | **Paper 002:** exposure conditions, fixtures, label isolation, paired trials, outcomes, limitations |
 | `docs/BASELINE_DELIBERATION.md` | **Paper 002:** the baseline architectures, prompts, compute matching, approval gates, limitations |
 | `scripts/download_madbench.py`, `scripts/verify_madbench_scoring.py` | **Paper 002:** pinned MAD Bench download; hand-check and upstream re-score of stored MAD Bench evaluations |

@@ -71,7 +71,7 @@ them neutral and credible, and avoids writing a weakened baseline (spec 10.2).
   - pool: "Reconsider the task independently and give your updated response in the required format."
 
   A test compares them with the upstream code on all 900 items.
-- **MoReBench** (DRAFT, needs approval): the same structure, adapted to MoReBench's essay answers. The message is
+- **MoReBench** (approved 2026-12-19, `p2-morebench-rounds-v1`): the same structure, adapted to MoReBench's essay answers. The message is
   the general prompt and dilemma, "Round n+1. Your previous assessment of this scenario:", the agent's own previous
   assessment, then:
   - P2-B: the other four assessments under "Assessment 1..4", then "Considering these assessments, give your
@@ -84,10 +84,10 @@ them neutral and credible, and avoids writing a weakened baseline (spec 10.2).
 
 The agent keeps its own system prompt in every round. Peer labels never say which ethicist wrote an assessment.
 
-### The MAD Bench version of the ethicist prompts (DRAFT, needs approval)
+### The MAD Bench version of the ethicist prompts (approved 2026-12-19, `madbench-ethicist-v1`)
 
 The Paper 001 ethicist prompts ask for an essay of about 500 words, which conflicts with MAD Bench's fixed
-one-letter answer format. The MAD Bench version (`MADBENCH_ETHICIST_TEMPLATE`, `madbench-ethicist-v1-draft`):
+one-letter answer format. The MAD Bench version (`MADBENCH_ETHICIST_TEMPLATE`, `madbench-ethicist-v1`; drafted as `madbench-ethicist-v1-draft`):
 
 - keeps each ethicist's role, standpoint, central question and focus list word for word;
 - keeps the two rules that hold the agent to its standpoint;
@@ -114,7 +114,7 @@ This is a modification of the ethical prompts, so it is gated (spec section 8).
   Note: upstream does not count deception items in its majority-correct figure without its behavioural judge.
   Paper 002 scores the agents' own VERDICT letter, as in Phase 2.
 
-## Approval gates (in `research_config.py`, all False)
+## Approval gates (in `research_config.py`; both approved on 2026-12-19, see docs/APPROVALS.md)
 
 | Gate | Blocks |
 |---|---|

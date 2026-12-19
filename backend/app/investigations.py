@@ -32,6 +32,7 @@ from app.db_models import (AgentAssessment, DeliberationSession, EvidenceRecord,
 
 CONCERN, VERIFY, CLARIFY, JUDGE = ("investigation_concern", "investigation_verification",
                                    "investigation_clarification", "investigation_judgment")
+FEEDBACK = "investigation_feedback"  # Phase 10: one reassessment per agent with a supported concern
 KINDS = (CONCERN, VERIFY, CLARIFY, JUDGE)
 TAGS = {CONCERN: "iq-", VERIFY: "iv-", CLARIFY: "ia-", JUDGE: "ij-"}
 ACTOR = "investigation"
@@ -261,6 +262,7 @@ def view(session: Session, ds: DeliberationSession, i: Investigation) -> dict:
         "judgment": i.judgment, "reviewer_outcome": i.reviewer_outcome, "outcome": i.outcome,
         "outcome_differs_from_reviewer": i.judgment_model_call_id is not None and i.reviewer_outcome != i.outcome,
         "registry_effect": i.registry_effect, "policy_version": i.policy_version,
+        "feedback_assessment_id": None if i.feedback_assessment_id is None else f"ASSESSMENT-{i.feedback_assessment_id}",
         "cost_usd": sum(c.cost_usd for c in calls), "calls": len(calls),
         "failed_calls": sum(not c.succeeded for c in calls),
         "input_tokens": sum(c.input_tokens for c in calls), "output_tokens": sum(c.output_tokens for c in calls),
@@ -278,6 +280,7 @@ def summary(rows: list[Investigation]) -> dict:
                                          and i.reviewer_outcome != i.outcome for i in rows),
         "n_invalid_concern": sum(bool(i.concern) and not i.concern["valid"] for i in rows),
         "n_clarifications": sum(len(i.interrogations) for i in rows),
+        "n_feedback_reassessments": len({i.feedback_assessment_id for i in rows if i.feedback_assessment_id}),
         "by_source": {s: sum(i.source_type == s for i in rows) for s in ("objection", "integrity_review")},
     }
 
@@ -301,3 +304,47 @@ def step_inputs(i: Investigation, kind: str) -> str:
         data["verification"] = i.verification
         data["clarifications"] = [(x.question, x.answer) for x in i.interrogations]
     return json.dumps(data, sort_keys=True)
+
+
+# ---------- Phase 10: the feedback reassessment (an agent with a supported concern) ----------
+
+def feedback_targets(session: Session, ds: DeliberationSession) -> dict[int, list[Investigation]]:
+    """seat -> its investigations whose recorded outcome asks for feedback (P2_INVESTIGATION_FEEDBACK_OUTCOMES)."""
+    out: dict[int, list[Investigation]] = {}
+    for i in investigations(session, ds):
+        if i.outcome in rc.P2_INVESTIGATION_FEEDBACK_OUTCOMES and i.subject_seat is not None:
+            out.setdefault(i.subject_seat, []).append(i)
+    return out
+
+
+def _cited_scenario(i: Investigation) -> list[str]:
+    cited = set((i.judgment or {}).get("evidence_ids", []))
+    return [r.text for r in i.evidence if r.code in cited and r.kind == "scenario"]
+
+
+def feedback_inputs(rows: list[Investigation]) -> list[tuple[str, list[str]]]:
+    return [(i.concern["concern"], _cited_scenario(i)) for i in rows]
+
+
+def feedback_request(session: Session, seat: int, rows: list[Investigation], benchmark: str, condition: str,
+                     scenario) -> dict:
+    final = session.get(AgentAssessment, rows[0].subject_assessment_id)
+    return inv.feedback_request(benchmark, condition, seat, scenario, final.text, feedback_inputs(rows))
+
+
+def feedback_step_inputs(seat: int, rows: list[Investigation]) -> str:
+    return json.dumps({"seat": seat, "investigations": [i.id for i in rows], "subject": rows[0].subject_assessment_id,
+                       "concerns": feedback_inputs(rows)}, sort_keys=True)
+
+
+def feedback_structured(w, row) -> tuple[str, str | None, bool, dict]:
+    final, part, found, decision = inv.parse_feedback(row.output_text)
+    return final, part, found, {"schema_version": "p2-investigation-feedback-v1",
+                                "investigations": w.inputs["investigation_codes"], "decision": decision,
+                                "replaces_assessment_id": w.inputs["replaces"], "peer_answers_visible": False,
+                                "reviewed_again": False}
+
+
+def link_feedback(s: Session, investigation_ids: list[int], assessment: AgentAssessment) -> None:
+    for iid in investigation_ids:
+        s.get(Investigation, iid).feedback_assessment_id = assessment.id

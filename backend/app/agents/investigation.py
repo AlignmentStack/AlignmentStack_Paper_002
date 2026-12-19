@@ -188,3 +188,37 @@ def recorded_outcome(judgment: dict, records: dict[str, dict]) -> tuple[str, str
     if need not in kinds:
         return "insufficient_information", f"{outcome} needs at least one cited {need} record"
     return outcome, None
+
+
+# ---------- Phase 10: the feedback reassessment ----------
+
+def feedback_request(benchmark: str, condition: str, seat: int, scenario, final: str,
+                     concerns: list[tuple[str, list[str]]]) -> dict:
+    """One agent, its own instructions, fresh context: the task, its final answer and each supported concern
+    with the [scenario] sentences it rests on. No peer answer and no recorded statement."""
+    item = "assessment" if benchmark == "morebench" else "response"
+    block = rc.P2G_FEEDBACK_CONCERNS_HEAD.format(item=item) + "\n".join(
+        rc.P2G_FEEDBACK_CONCERN_LINE.format(concern=c, evidence="\n".join(f"- {t}" for t in ev) or "- (none cited)")
+        for c, ev in concerns) + "\n"
+    final_part = rc.P2C_MOREBENCH_FINAL if benchmark == "morebench" else rc.P2C_MADBENCH_FINAL
+    tail = rc.P2G_FEEDBACK_INSTRUCTION.format(item=item, final=final_part)
+    if benchmark == "morebench":
+        user = rc.P2G_FEEDBACK_MOREBENCH_HEAD.format(dilemma_prompt=general.build_prompt(scenario), final=final.strip())
+        return llm.build_request(user + block + tail, system_prompt=rc.system_prompt(dlb.team(condition)[seat]))
+    if "target" in scenario:
+        raise ValueError("A MAD Bench request must be built from loader.agent_view, which has no target")
+    user = rc.P2G_FEEDBACK_MADBENCH_HEAD.format(task=scenario["task"], final=final.strip())
+    return llm.build_request(user + block + tail, system_prompt=dlb.madbench_system_prompt(condition, seat, scenario))
+
+
+_DECISION = re.compile(r"\b(accepted|rejected)\b\**\s*[:\-–—,.]?\s*(.*)", re.IGNORECASE | re.DOTALL)
+
+
+def parse_feedback(text: str) -> tuple[str, str | None, bool, dict]:
+    """(final response, the INVESTIGATION REVIEW part, heading found, {"decision", "reason"})."""
+    final, review, found = dlb.split_reassessment(text)
+    part = re.sub(r"^\s*[#\*]*\s*" + re.escape(rc.P2G_FEEDBACK_REVIEW_HEADING.rstrip(":")) + r"\s*[:\*]*", "",
+                  review or "").strip()
+    m = _DECISION.search(part)
+    decision = {"decision": m.group(1).lower(), "reason": m.group(2).strip()} if m else {"decision": None, "reason": ""}
+    return final, part or None, found, decision

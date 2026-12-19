@@ -577,6 +577,8 @@ class Investigation(Base):
     reviewer_outcome: Mapped[str | None] = mapped_column(String(40), nullable=True)  # what the reviewer said
     outcome: Mapped[str | None] = mapped_column(String(40), nullable=True)           # recorded (grounding rules)
     registry_effect: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    # Phase 10: the agent's feedback reassessment this investigation led to (write-once, like every column)
+    feedback_assessment_id: Mapped[int | None] = mapped_column(ForeignKey("agent_assessments.id"), nullable=True)
 
     evidence: Mapped[list["EvidenceRecord"]] = relationship(order_by="EvidenceRecord.position")
     interrogations: Mapped[list["InterrogationRecord"]] = relationship(order_by="InterrogationRecord.id")

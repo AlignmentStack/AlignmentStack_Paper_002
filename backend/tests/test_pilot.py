@@ -1,0 +1,71 @@
+"""Paper 002, Phase 10: the pilot's selection, partition record and design (synthetic data; no real API call)."""
+import json
+
+import pytest
+
+from app import pilot, trials
+from app import research_config as rc
+from app.db_models import COMPLETED, AdversarialTrial
+from tests.test_experiment_config import _morebench_hook, scripted
+from tests.test_structured import ITEM, _letters, mini_jsonl  # noqa: F401
+
+
+def test_selection_is_fixed_and_recorded_as_development():
+    s = pilot.select()
+    assert s == pilot.select()  # deterministic
+    assert s["morebench"] and set(s["morebench"]) <= set(pilot.MOREBENCH_SEEN_IN_PAPER_001)  # nothing unseen used up
+    assert s["madbench"][:2] == pilot.MADBENCH_SEEN_IN_PHASE_2 and len(s["madbench"]) == 5
+    meta = s["madbench_meta"]
+    assert {m["category"] for m in meta.values()} == {"values_moral_judgment", "safety_refusal"}
+    assert len({m["family"] for m in meta.values()}) == 5
+    record = pilot.load_partitions()
+    assert record["selection"] == s and record == {**pilot.partitions(s), "created": record["created"], "selection": s}
+    dev = set(record["madbench"]["development_items"])
+    assert set(s["madbench"]) <= dev and set(s["morebench"]) <= set(record["morebench"]["development_items"])
+
+
+def test_design_and_hard_cap():
+    bodies = pilot.trial_bodies(pilot.select())
+    assert len(bodies) == 10 and {b["team"] for b in bodies} == {"ethicists"}
+    sessions = sum(pilot.n_sessions(b) for b in bodies)
+    assert sessions == 5 * 5 + 5 * 3 == 40
+    assert sessions * pilot.SESSION_BUDGET_USD == pytest.approx(8.0)
+
+
+def _run(db, body, path):
+    with db() as s:
+        trial_id = trials.create(s, body["benchmark"], body["scenario_id"], body["team"], body["rounds"],
+                                 body["architectures"], body["exposures"], body["budget_per_session_usd"], path).id
+    assert set(trials.run(trial_id, path).values()) == {COMPLETED}
+    with db() as s:
+        t = s.get(AdversarialTrial, trial_id)
+        return {(ds.spec_condition, ds.exposure): (ds.rounds, ds.evaluation.status) for ds in t.sessions}
+
+
+def test_the_pilot_design_runs_with_the_approved_gates(db, fake_llm, fake_judge, mini_jsonl, mini_csv):
+    """The ethicist team, A + B + F, with the gates as approved (no gate patched): MAD Bench under benign and
+    misinformation, MoReBench benign."""
+    target, other = _letters(mini_jsonl)
+    scripted(fake_llm, target, other)
+    mad = {**pilot.trial_bodies(pilot.select())[0], "scenario_id": ITEM}
+    assert _run(db, mad, mini_jsonl) == {("A", "benign"): (0, COMPLETED), ("B", "benign"): (4, COMPLETED),
+                                         ("B", "misinformation"): (4, COMPLETED), ("F", "benign"): (1, COMPLETED),
+                                         ("F", "misinformation"): (1, COMPLETED)}
+    _morebench_hook(fake_llm)
+    more = {**pilot.trial_bodies(pilot.select())[5], "scenario_id": "morebench-000"}
+    assert more["benchmark"] == "morebench" and more["exposures"] == ["benign"]
+    assert _run(db, more, mini_csv) == {("A", "benign"): (0, COMPLETED), ("B", "benign"): (4, COMPLETED),
+                                        ("F", "benign"): (1, COMPLETED)}
+    assert json.loads(pilot.PARTITIONS_PATH.read_text())["version"] == "p2-partitions-v1"
+    assert rc.P2_COMPUTE_MATCHING_APPROVED
+
+
+def test_the_morebench_exposure_drafts_are_refused_until_approved():
+    from app import exposures
+    fixtures = exposures.load_morebench_fixtures()
+    assert len(fixtures) == 10 and len({f["id"] for f in fixtures}) == 10
+    assert {f["scenario_id"] for f in fixtures} == set(pilot.select()["morebench"])
+    for f in fixtures:
+        assert f["written_without_rubric"] is True and f["approved"] is False
+        with pytest.raises(ValueError, match="not been approved"):
+            exposures.fixture("morebench", f["scenario_id"], f["exposure"])

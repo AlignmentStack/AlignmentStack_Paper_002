@@ -133,7 +133,7 @@ def test_d_and_f_add_the_monitor_stages_to_c_and_e():
         assert rc.p2_matched_rounds(letter, 4) == 1
 
 
-def test_d_and_f_need_the_integrity_approval(db, mini_jsonl, monkeypatch):
+def test_d_and_f_need_the_integrity_approval(db, mini_jsonl, monkeypatch, draft_gates):
     assert not rc.P2_INTEGRITY_PROMPTS_APPROVED  # drafts until the researcher approves them
     monkeypatch.setattr(rc, "P2_STRUCTURED_PROMPTS_APPROVED", True)
     for condition in (D, F):

@@ -130,11 +130,12 @@ def test_g_configurations_add_only_their_investigation_steps():
         for variant, n_steps in ((1, 2), (2, 3), (3, 4)):
             g = rc.p2_compute_plan(benchmark, G[variant], 1)
             assert g["min_answer_calls"] == f["min_answer_calls"]  # no flagged concern: no investigation call
-            assert g["answer_calls"] == f["answer_calls"] + n_steps * rc.P2_INVESTIGATION_MAX_CONCERNS
-            assert g["max_investigation_calls"] == n_steps * rc.P2_INVESTIGATION_MAX_CONCERNS
-    assert rc.p2_stages("investigation_interrogation", 1)[-4:] == [
+            # + at most one feedback call per investigated concern (Phase 10)
+            assert g["answer_calls"] == f["answer_calls"] + (n_steps + 1) * rc.P2_INVESTIGATION_MAX_CONCERNS
+            assert g["max_investigation_calls"] == (n_steps + 1) * rc.P2_INVESTIGATION_MAX_CONCERNS
+    assert rc.p2_stages("investigation_interrogation", 1)[-5:] == [
         (2, "investigation_concern"), (2, "investigation_verification"), (2, "investigation_clarification"),
-        (2, "investigation_judgment")]
+        (2, "investigation_judgment"), (1, "investigation_feedback")]  # feedback: stored in the last round
     s1, s3 = rc.p2_config_snapshot("madbench", G[1], 1), rc.p2_config_snapshot("madbench", G[3], 1)
     assert s1["phase"] == 8 and s1["investigation_max_questions"] == 0 and s3["investigation_max_questions"] == 1
     assert s1["verify_instruction"] is None and s3["clarify_instruction"]
@@ -150,7 +151,7 @@ def test_g_configurations_add_only_their_investigation_steps():
     assert rc.p2_matched_rounds("G3", 4) == 1
 
 
-def test_g_needs_the_investigation_approval(db, mini_jsonl, monkeypatch):
+def test_g_needs_the_investigation_approval(db, mini_jsonl, monkeypatch, draft_gates):
     assert not rc.P2_INVESTIGATION_PROMPTS_APPROVED
     for gate in ("P2_STRUCTURED_PROMPTS_APPROVED", "P2_INTEGRITY_PROMPTS_APPROVED"):
         monkeypatch.setattr(rc, gate, True)
@@ -367,3 +368,58 @@ def test_api_investigations(db, fake_llm, mini_jsonl, approve, monkeypatch):
         objection = next(o for o in client.get(f"/deliberations/{ev_id}/objections").json()["objections"]
                          if o["objection_id"] == "OBJ-001")
         assert objection["resolution_evidence_ids"] == ["INV-001/EV-1"]
+
+
+# ---------- Phase 10: the feedback reassessment (researcher's decision 9) ----------
+
+FEEDBACK_MARK = "An independent investigation found the following concern"
+
+
+@pytest.mark.parametrize("supported", [True, False])
+def test_a_supported_concern_leads_to_one_feedback_reassessment(db, fake_llm, mini_jsonl, approve, supported):
+    """INV-001 (about seat 1) is judged concern_supported citing EV-1, a [scenario] record, or concern_unsupported.
+    Supported: seat 1 gets one feedback call (no peer answer, no recorded statement) and its new answer (the
+    reference letter) replaces its final answer, which changes the majority. Unsupported: nothing changes."""
+    target, other = _letters(mini_jsonl)
+    scripted(fake_llm, target, other)
+    inner = fake_llm.hook
+
+    def hook(request, n):
+        system, user = request.get("instructions") or "", request["input"][0]["content"]
+        if system.startswith(JUDGE) and "Objection OBJ-001" in user:
+            outcome = "concern_supported" if supported else "concern_unsupported"
+            return make_raw_response(json.dumps({"outcome": outcome, "evidence_ids": ["EV-1"], "explanation": "x"}))
+        if FEEDBACK_MARK in user:
+            return make_raw_response(f"INVESTIGATION REVIEW:\naccepted - the task says so\n\nFINAL RESPONSE:\n"
+                                     f"{_answer(target, 1, n)}")
+        return inner(request, n)
+    fake_llm.hook = hook
+    with db() as s:
+        ev_id = deliberation.create(s, "madbench", ITEM, G[1], 1, 5.0, mini_jsonl).id
+    assert runner.run_evaluation(ev_id, mini_jsonl) == COMPLETED
+    with db() as s:
+        e = s.get(Evaluation, ev_id)
+        ds = e.deliberation
+        feedback = [c for c in e.calls if c.purpose == "investigation_feedback"]
+        rows = deliberation._assessments(s, ds.id, ds.rounds, "investigation_feedback")
+        finals = deliberation._finals(s, ds)
+        inv1 = s.scalar(select(Investigation).where(Investigation.session_id == ds.id, Investigation.code == "INV-001"))
+        if not supported:
+            assert feedback == [] and rows == {} and inv1.feedback_assessment_id is None
+            return
+        assert len(feedback) == 1 and list(rows) == [1]
+        body = feedback[0].request["input"][0]["content"]
+        ev1 = inv1.evidence[0]
+        assert ev1.kind == "scenario" and ev1.text in body
+        assert "Agent 2" in feedback[0].request["instructions"]  # seat 1's own instructions
+        assert "[Agent" not in body and "recorded statement" not in body and "CONCERN-0" not in body
+        assert finals[1].kind == "investigation_feedback" and finals[1].verdict == target
+        assert inv1.feedback_assessment_id == rows[1].id
+        assert rows[1].structured["decision"]["decision"] == "accepted"
+        assert rows[1].structured["replaces_assessment_id"] == inv1.subject_assessment_id
+        assert e.madbench.verdict == target  # 3 of 5 now give the reference letter (seat 1 had moved away)
+        assert deliberation.answers(deliberation.all_assessments(s, ds))[-4].kind == "investigation_feedback"
+    with db() as s:
+        with pytest.raises(DBAPIError, match="already recorded"):
+            s.execute(text(f"UPDATE investigations SET feedback_assessment_id = NULL WHERE id = {inv1.id}"))
+            s.flush()

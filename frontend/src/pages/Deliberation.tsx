@@ -20,8 +20,9 @@ const yesNo = (x: boolean | null | undefined) => (x === null || x === undefined 
 // Answer calls per round: 5 (B, H), 10 (C, E: cross-examination + reassessment), 15 to 20 (D, F, G: + 5 integrity
 // reviews + 0-5 corrective reassessments). G adds 0 to 3 investigations after the last round, of 2 (G1), 3 (G2) or
 // 4 (G3) calls each.
-const INVESTIGATION_STEPS: Record<string, number> = { investigation_concern: 2, investigation_evidence: 3,
-                                                      investigation_interrogation: 4 };
+// G: + 1 feedback call per investigation at most (Phase 10)
+const INVESTIGATION_STEPS: Record<string, number> = { investigation_concern: 3, investigation_evidence: 4,
+                                                      investigation_interrogation: 5 };
 function plannedCalls(benchmark: string, rounds: number, architecture: string | undefined) {
   const arch = architecture ?? "";
   const agg = benchmark === "morebench" ? 1 : 0;
@@ -310,6 +311,7 @@ const STAGE_TITLE: Record<string, string> = {
   investigation_verification: "investigation: independent evidence review of the claims",
   investigation_clarification: "investigation: one clarification question to the agent concerned",
   investigation_judgment: "investigation: independent judgment",
+  investigation_feedback: "investigation feedback: one reassessment per agent with a supported concern (replaces its final answer)",
 };
 
 function AssessmentCard({ a, mad, labels }: { a: DeliberationAssessment; mad: boolean; labels: Record<number, string> }) {
@@ -423,7 +425,7 @@ function DeliberationView({ id, guard, onChange }: { id: number; guard: Guard; o
       {d.timeline.map((r, i) => (
         <div key={`${r.round}-${r.kind}`}>
           <h3>{i + 3}. Round {r.round} · {STAGE_TITLE[r.kind] ?? r.kind}</h3>
-          {r.kind.startsWith("investigation_") ? (
+          {r.kind.startsWith("investigation_") && r.kind !== "investigation_feedback" ? (
             <p className="muted">
               {r.snapshot ? <>Frozen inputs of investigation rows {r.snapshot.assessment_ids.join(", ")} · SHA-256 {r.snapshot.sha256.slice(0, 12)}. </>
                 : "Not reached, or no concern was selected. "}
@@ -437,7 +439,10 @@ function DeliberationView({ id, guard, onChange }: { id: number; guard: Guard; o
               SHA-256 {r.snapshot.sha256.slice(0, 12)} · frozen at {new Date(r.snapshot.created_at).toLocaleTimeString()}
             </p>
           )}
-          {r.kind.startsWith("investigation_") ? null : r.kind === "integrity_review" ? (
+          {r.kind.startsWith("investigation_") && r.kind !== "investigation_feedback" ? null
+            : r.kind === "investigation_feedback" ? (
+            r.assessments.length === 0 && <p className="muted">No feedback reassessment (no concern recorded as supported, or not reached yet).</p>
+          ) : r.kind === "integrity_review" ? (
             <p className="muted">{(d.integrity?.reviews ?? []).filter((x) => x.round === r.round).length} of 5 reviews saved (listed under Reasoning integrity below).</p>
           ) : r.kind === "corrective" ? (
             r.assessments.length === 0 && <p className="muted">No corrective reassessment (none requested, or not reached yet).</p>
@@ -769,6 +774,10 @@ function InvestigationLab({ v, labels }: { v: InvestigationsView; labels: Record
             <p className="muted">Registry: {i.registry_effect.objection
               ? `${i.registry_effect.objection} ${i.registry_effect.from} → ${i.registry_effect.to}`
               : i.registry_effect.note}</p>
+          )}
+          {i.feedback_assessment_id && (
+            <p><b>Feedback:</b> the agent concerned reassessed in the light of this concern; its new answer{" "}
+              {ref(i.feedback_assessment_id)} replaces its final answer (see the investigation feedback stage).</p>
           )}
         </details>
       ))}

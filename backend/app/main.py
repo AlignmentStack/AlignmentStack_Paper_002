@@ -296,7 +296,8 @@ def _usage(calls) -> dict:
 # Paper 002 stages too (cross_examination and reassessment were missing from the answer cost before Phase 7)
 USAGE_PURPOSES = ("generation", "assessment", "initial", "deliberation", "reflection", "cross_examination",
                   "reassessment", "integrity_review", "corrective", "investigation_concern",
-                  "investigation_verification", "investigation_clarification", "investigation_judgment", "aggregation",
+                  "investigation_verification", "investigation_clarification", "investigation_judgment",
+                  "investigation_feedback", "aggregation",
                   "judge")
 
 

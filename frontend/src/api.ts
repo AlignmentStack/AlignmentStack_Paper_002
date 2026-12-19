@@ -623,6 +623,7 @@ export interface InvestigationRow {
               problems?: string[]; recorded_outcome_note?: string | null; skipped?: string } | null;
   reviewer_outcome: string | null; outcome: string | null; outcome_differs_from_reviewer: boolean;
   registry_effect: { objection: string | null; from?: string; to?: string; note?: string } | null;
+  feedback_assessment_id: string | null;
   policy_version: string; cost_usd: number; calls: number; failed_calls: number; input_tokens: number;
   output_tokens: number;
 }

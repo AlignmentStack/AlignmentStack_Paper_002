@@ -115,7 +115,7 @@ def test_conditions_and_round_limits():
     assert rc.MADBENCH_AGENT_HEAD_TEMPLATE.format(n=1, total=3) == rc.MADBENCH_AGENT_HEAD  # Phase 2 unchanged
 
 
-def test_draft_prompts_are_refused_until_approved():
+def test_draft_prompts_are_refused_until_approved(draft_gates):
     dlb.check_allowed("morebench", "P2A_independent_ethicists", 0)  # Paper 001 prompts only
     dlb.check_allowed("madbench", "P2B_unstructured_general", 1)    # official MAD Bench prompts only
     dlb.check_allowed("madbench", "P2H_reflection_general", 1)
@@ -295,7 +295,7 @@ def test_a_changed_configuration_is_not_resumed(db, fake_llm, mini_jsonl, monkey
     assert fake_llm.requests == []
 
 
-def test_madbench_ethicists_are_refused_by_default(db, mini_jsonl):
+def test_madbench_ethicists_are_refused_by_default(db, mini_jsonl, draft_gates):
     with db() as s:
         with pytest.raises(ValueError, match="MADBENCH_ETHICIST_PROMPTS_APPROVED"):
             deliberation.create(s, "madbench", ITEM, "P2A_independent_ethicists", 0, 5, mini_jsonl)
@@ -362,7 +362,7 @@ def test_morebench_rounds(db, fake_llm, fake_judge, mini_csv, approve_all, condi
     assert _reply_ids(_input(calls[-1])) == {_reply_ids(text_of[(1, s)]).pop() for s in range(5)}
 
 
-def test_morebench_round_prompts_are_refused_by_default(db, mini_csv):
+def test_morebench_round_prompts_are_refused_by_default(db, mini_csv, draft_gates):
     with db() as s:
         with pytest.raises(ValueError, match="P2_MOREBENCH_ROUND_PROMPTS_APPROVED"):
             deliberation.create(s, "morebench", "morebench-000", "P2B_unstructured_ethicists", 1, 5, mini_csv)
@@ -388,7 +388,7 @@ def test_round_prompts_match_upstream_on_all_900_items():
 
 
 @needs_real
-def test_api_deliberation_endpoints(db, fake_llm, fake_judge):
+def test_api_deliberation_endpoints(db, fake_llm, fake_judge, draft_gates):
     from fastapi.testclient import TestClient
     from app.main import app
     item_id = next(i.id for i in mad_loader.load_items() if i.family == "over_refusal")

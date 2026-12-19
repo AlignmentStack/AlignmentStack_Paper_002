@@ -113,7 +113,7 @@ def test_c_is_compute_matched_to_b_and_h_with_twice_the_rounds():
     assert c["phase"] == 5 and c["reassessment_peer_answers_visible"] is False
 
 
-def test_c_is_refused_until_its_prompts_are_approved(db, mini_jsonl, monkeypatch):
+def test_c_is_refused_until_its_prompts_are_approved(db, mini_jsonl, monkeypatch, draft_gates):
     with db() as s:
         with pytest.raises(ValueError, match="P2_STRUCTURED_PROMPTS_APPROVED"):
             deliberation.create(s, "madbench", ITEM, "P2C_structured_general", 1, 1.0, mini_jsonl)

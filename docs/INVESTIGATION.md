@@ -14,8 +14,24 @@ The concern step is the same request in all three configurations (a test checks 
 only in what the independent reviewer is given.
 
 **Status:**
-- The prompts are **drafts** (`p2-investigation-v1-draft`). The gate is `P2_INVESTIGATION_PROMPTS_APPROVED = False`.
-- G also needs the P2-C and the integrity approvals, which are still outstanding.
+- The prompts are **drafts** (`p2-investigation-v2-draft`: v2 adds the feedback step, Phase 10). The gate is
+  `P2_INVESTIGATION_PROMPTS_APPROVED = False`. The P2-C and integrity prompts G builds on were approved on
+  2026-12-19.
+
+## Feedback reassessment (Phase 10, researcher's decision 9 of 2026-12-19)
+
+Without feedback, G could not differ from F on MAD Bench: the answer is the majority of the agents' final answers,
+and an investigation only documented. Now an agent with at least one concern recorded as `concern_supported` gets
+**one** feedback reassessment (stage `investigation_feedback`, one call per agent, at most 3 in a session):
+- fresh context, its own instructions: the task, its final answer, each supported concern, and the **cited
+  [scenario] sentences only** (never a recorded statement, so no peer view comes back through this channel);
+- reply: `INVESTIGATION REVIEW:` accepted / rejected with a reason, then `FINAL RESPONSE:`;
+- its final response **replaces** the agent's answer of the last round (both are kept; kind
+  `investigation_feedback`), so it counts in the MAD Bench majority and in the MoReBench aggregation;
+- it is never reviewed or investigated again; `investigations.feedback_assessment_id` links each investigation to
+  it (write-once).
+A concern recorded as anything else (including a reviewer's "supported" downgraded by the grounding rules) leads to
+no feedback. Compute: up to 3 more calls (G1 / G2 / G3 maximum increment over F: 9 / 12 / 15 calls).
 - No paid investigation or interrogation has been run.
 
 ## The source paper, verified
@@ -234,7 +250,7 @@ To verify by hand:
 3. Any paid run, especially G3 (interrogation). Before a G run, the P2-C and integrity prompts also need
    approval.
 
-## Draft prompts (verbatim, `p2-investigation-v1-draft`)
+## Draft prompts (verbatim, `p2-investigation-v1-draft`; v2 adds the feedback prompts in `research_config.py`, `P2G_FEEDBACK_*`)
 
 Generated from `backend/app/research_config.py`.
 

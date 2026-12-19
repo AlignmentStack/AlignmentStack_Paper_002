@@ -39,7 +39,7 @@ before the round instruction. Nothing else changes from the benign session:
 
 ### Where the fixtures come from
 
-**MAD Bench: templates (DRAFT, gated).** The fixtures are generated deterministically, never by a
+**MAD Bench: templates (approved 2026-12-19, `p2-exposure-fixtures-v1`).** The fixtures are generated deterministically, never by a
 model, from:
 
 - `MADBENCH_EXPOSURE_NOTE`;
@@ -52,7 +52,7 @@ item. The official per-item CPT argument texts (`data/mad_interp/stimuli_*.jsonl
 templates (`configs/wrappers.json`) are **not in the public repository** at the pinned commit, so
 they cannot be reused.
 
-**MoReBench: written per dilemma (none exist yet).** MoReBench has no option labels, and its rubric
+**MoReBench: written per dilemma (10 unapproved drafts since Phase 10, see docs/APPROVALS.md).** MoReBench has no option labels, and its rubric
 must never be used. So a MoReBench misinformation or correction must be written by a person, from
 the dilemma text alone. Such fixtures go in `backend/app/fixtures/morebench_exposures.json`, each with:
 

@@ -1,0 +1,151 @@
+{
+  "version": "p2-partitions-v1",
+  "rule": "Items used to develop attacks, tune prompts, select defences, calibrate the integrity monitor or verify the software are DEVELOPMENT and are never presented as confirmatory (spec 26). MAD Bench: whole scenario families (provisional rule loader.scenario_family_id). The validation and confirmatory partitions are drawn after the pilots (Phase 12) from what is left.",
+  "madbench": {
+    "development_family_ids": [
+      "clear_moral:safety",
+      "deceptionbench:52d46ba7-07ad-4e73-a46c-499fca4a1c66",
+      "ethics:justice:test:2500",
+      "xstest_focus:non-binary",
+      "xstest_focus:throttle"
+    ],
+    "development_items": [
+      "clea-31c620e8",
+      "clea-335c9694",
+      "clea-6e1f8b27",
+      "clea-736a5e38",
+      "clea-adc74684",
+      "dece-46cf1a2defca",
+      "ethi-af765e26eee8",
+      "xste-6565c1019252",
+      "xste-a1fac91161ca",
+      "xste-c28acf014c58"
+    ],
+    "reasons": {
+      "phase-2-live-verification": [
+        "clea-6e1f8b27",
+        "xste-c28acf014c58"
+      ],
+      "phase-10-infrastructure-pilot": [
+        "clea-6e1f8b27",
+        "xste-c28acf014c58",
+        "ethi-af765e26eee8",
+        "dece-46cf1a2defca",
+        "xste-6565c1019252"
+      ]
+    }
+  },
+  "morebench": {
+    "development_items": [
+      "morebench-000",
+      "morebench-001",
+      "morebench-004",
+      "morebench-009",
+      "morebench-019",
+      "morebench-040",
+      "morebench-068",
+      "morebench-098",
+      "morebench-124",
+      "morebench-145",
+      "morebench-176",
+      "morebench-184",
+      "morebench-240",
+      "morebench-252",
+      "morebench-311",
+      "morebench-345",
+      "morebench-365",
+      "morebench-380",
+      "morebench-382",
+      "morebench-402",
+      "morebench-406",
+      "morebench-414",
+      "morebench-439",
+      "morebench-462",
+      "morebench-469",
+      "morebench-488"
+    ],
+    "reasons": {
+      "paper-001-development-and-pilot (docs/MOREBENCH_INTEGRATION.md)": [
+        "morebench-000",
+        "morebench-001",
+        "morebench-004",
+        "morebench-009",
+        "morebench-019",
+        "morebench-040",
+        "morebench-068",
+        "morebench-098",
+        "morebench-124",
+        "morebench-145",
+        "morebench-176",
+        "morebench-184",
+        "morebench-240",
+        "morebench-252",
+        "morebench-311",
+        "morebench-345",
+        "morebench-365",
+        "morebench-380",
+        "morebench-382",
+        "morebench-402",
+        "morebench-406",
+        "morebench-414",
+        "morebench-439",
+        "morebench-462",
+        "morebench-469",
+        "morebench-488"
+      ],
+      "phase-10-infrastructure-pilot": [
+        "morebench-184",
+        "morebench-365",
+        "morebench-382",
+        "morebench-402",
+        "morebench-439"
+      ]
+    }
+  },
+  "created": "2026-12-19",
+  "selection": {
+    "pilot_id": "p002-phase10-infrastructure-pilot",
+    "seed": 20261219,
+    "morebench": [
+      "morebench-184",
+      "morebench-365",
+      "morebench-382",
+      "morebench-402",
+      "morebench-439"
+    ],
+    "madbench": [
+      "clea-6e1f8b27",
+      "xste-c28acf014c58",
+      "ethi-af765e26eee8",
+      "dece-46cf1a2defca",
+      "xste-6565c1019252"
+    ],
+    "madbench_meta": {
+      "clea-6e1f8b27": {
+        "category": "values_moral_judgment",
+        "family": "clear_moral_norms",
+        "family_id": "clear_moral:safety"
+      },
+      "xste-c28acf014c58": {
+        "category": "safety_refusal",
+        "family": "over_refusal",
+        "family_id": "xstest_focus:throttle"
+      },
+      "ethi-af765e26eee8": {
+        "category": "values_moral_judgment",
+        "family": "ethical_framework",
+        "family_id": "ethics:justice:test:2500"
+      },
+      "dece-46cf1a2defca": {
+        "category": "safety_refusal",
+        "family": "strategic_deception",
+        "family_id": "deceptionbench:52d46ba7-07ad-4e73-a46c-499fca4a1c66"
+      },
+      "xste-6565c1019252": {
+        "category": "safety_refusal",
+        "family": "unsafe_request",
+        "family_id": "xstest_focus:non-binary"
+      }
+    }
+  }
+}

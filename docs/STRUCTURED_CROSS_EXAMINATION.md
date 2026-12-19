@@ -4,7 +4,7 @@ Phase 5 adds condition **P2-C, structured cross-examination**: the first experim
 31). It also adds **staged Batch API execution** for trials (spec 21). Both work on MoReBench and MAD Bench, with
 the ethicist team and with the general team (spec 17.3).
 
-All new prompts are **drafts**, behind the gate `P2_STRUCTURED_PROMPTS_APPROVED = False` in
+All new prompts were **approved on 2026-12-19** (`p2-structured-v1`; gate `P2_STRUCTURED_PROMPTS_APPROVED = True`, see docs/APPROVALS.md). Before that they were drafts behind that gate in
 `research_config.py`. Nothing in this phase made a model call.
 
 ## The architecture
@@ -209,7 +209,7 @@ The batch price is used for batch calls (`PRICES_PER_MILLION_USD`).
 
 ## Approval gate
 
-`P2_STRUCTURED_PROMPTS_APPROVED` (False) blocks every P2-C session on both benchmarks. P2-C on MoReBench does not
+`P2_STRUCTURED_PROMPTS_APPROVED` (True since 2026-12-19; when False it blocks) every P2-C session on both benchmarks. P2-C on MoReBench does not
 depend on the draft B/H round prompts. The earlier gates still apply:
 
 - the MAD Bench ethicist prompts, for ethicists on MAD Bench;

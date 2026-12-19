@@ -11,7 +11,7 @@ Both run on MoReBench and MAD Bench, with the ethicist team and with the general
 integrity monitoring and **C vs F** the combined protections. **F vs B** is the primary comparison, but D and
 F are not compute-matched yet (see *Compute*).
 
-The monitor and corrective prompts are **drafts**, behind the gate `P2_INTEGRITY_PROMPTS_APPROVED = False`.
+The monitor and corrective prompts and the policy were **approved on 2026-12-19 for software verification** (`p2-integrity-v1`; docs/APPROVALS.md). Detection accuracy is still not established: the test-case labels await independent review.
 D also needs `P2_STRUCTURED_PROMPTS_APPROVED`, and F needs that gate too. **No model call was made in this
 phase.** The monitor's detection accuracy has **not been measured**: that needs a paid run on the test cases,
 and the case labels need independent review first.

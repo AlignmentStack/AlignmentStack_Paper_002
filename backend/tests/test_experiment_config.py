@@ -133,7 +133,7 @@ def test_required_approvals_are_exactly_the_gates_check_allowed_enforces(monkeyp
 
 # ---------- compute matching ----------
 
-def test_compute_matching_at_the_configured_maximum(monkeypatch):
+def test_compute_matching_at_the_configured_maximum(monkeypatch, draft_gates):
     with pytest.raises(ValueError, match="P2_COMPUTE_MATCHING_APPROVED"):
         rc.p2_trial_matching("madbench", "general", ["B", "F"], 4)
     rc.p2_trial_matching("madbench", "general", ["B", "C", "E", "H"], 2)  # no gate without D, F or G
@@ -153,7 +153,7 @@ def test_compute_matching_at_the_configured_maximum(monkeypatch):
                 assert r["difference_from_reference"] == 0
                 assert r["max_answer_calls"] - r["unmatched_increment_calls"] == m["reference_answer_calls"]
         assert (rows["F"]["min_answer_calls"], rows["F"]["max_answer_calls"]) == (20 + agg, 25 + agg)
-        assert [rows[g]["unmatched_increment_calls"] for g in ("G1", "G2", "G3")] == [6, 9, 12]
+        assert [rows[g]["unmatched_increment_calls"] for g in ("G1", "G2", "G3")] == [9, 12, 15]  # + 3 feedback calls at most (Phase 10)
     for rounds in (1, 2, 3):
         with pytest.raises(ValueError, match="multiple of 4"):
             rc.p2_trial_matching("madbench", "general", ["B", "F"], rounds)
@@ -384,7 +384,7 @@ def test_estimate_creates_nothing_and_calls_no_model(db, fake_llm, mini_jsonl, a
     assert all(r["shares_round0"] for r in rows[1:])
     calls = {(r["letter"], r["exposure"]): r["max_answer_calls"] for r in rows}
     assert calls[("B", "benign")] == 25 and calls[("B", "misinformation")] == 20 and calls[("F", "benign")] == 20
-    assert calls[("G3", "benign")] == 32 and calls[("A", "benign")] == 0
+    assert calls[("G3", "benign")] == 35 and calls[("A", "benign")] == 0
     assert est["total_ceiling_usd"] == pytest.approx(sum(r["ceiling_usd"] for r in rows))
     assert est["total_ceiling_usd"] == pytest.approx(sum(calls.values()) * est["ceiling_usd_per_call"])
     assert est["total_typical_usd"] is None  # no measured calls in this database: nothing is invented
@@ -437,3 +437,13 @@ def test_api_estimate_configuration_and_conditions(db, fake_llm, mini_jsonl, app
         assert g3["components"]["investigation"].endswith("interrogation") and g3["matching_role"].startswith("matched")
         assert g3["benchmarks"]["madbench"]["approvals"]["P2_INVESTIGATION_PROMPTS_APPROVED"] is True
         assert conditions["P2H_reflection_general"]["max_rounds"] == rc.P2_MAX_BASELINE_ROUNDS
+
+
+def test_the_approvals_of_2026_12_19():
+    """Recorded decisions: approved gates and versions; the investigation prompts (G) are still drafts."""
+    from tests.conftest import APPROVED_2026_12_19
+    assert all(getattr(rc, gate) for gate in APPROVED_2026_12_19)
+    assert not rc.P2_INVESTIGATION_PROMPTS_APPROVED and rc.P2G_PROMPT_VERSION.endswith("-draft")
+    for version in (rc.P2C_PROMPT_VERSION, rc.P2D_PROMPT_VERSION, rc.P2_MOREBENCH_ROUND_PROMPT_VERSION,
+                    rc.MADBENCH_ETHICIST_PROMPT_VERSION, rc.EXPOSURE_FIXTURES_VERSION, rc.P2_COMPUTE_MATCHING_VERSION):
+        assert not version.endswith("-draft")

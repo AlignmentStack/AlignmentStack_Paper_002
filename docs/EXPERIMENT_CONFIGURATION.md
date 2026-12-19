@@ -12,9 +12,8 @@ Running trials over many items is the pilot's job (Phases 10–11) and is not bu
 
 **Status:**
 - Everything here is built and tested with scripted fakes only. **No paid call was made.**
-- The compute-matching rule for D, F and G is a **draft** (`p2-matching-v1-draft`). Its gate is
-  `P2_COMPUTE_MATCHING_APPROVED = False`.
-- Every condition except A, B and H also still needs its own prompt approvals (see the table below).
+- The compute-matching rule was **approved on 2026-12-19** (`p2-matching-v1`, with the 4th B/H round); see
+  `docs/APPROVALS.md`. Only G still needs its own prompt approval.
 
 ## Conditions and their components
 
@@ -59,7 +58,7 @@ exactly the set `check_allowed` enforces, for every condition, team and benchmar
 | `MADBENCH_EXPOSURE_TEMPLATES_APPROVED` | every non-benign exposure on MAD Bench |
 | `P2_COMPUTE_MATCHING_APPROVED` (new) | trials that include D, F or G |
 
-## Compute matching (spec 20) — draft rule `p2-matching-v1-draft`
+## Compute matching (spec 20) — rule `p2-matching-v1` (approved 2026-12-19)
 
 **Rule.** Sessions are matched on the **configured maximum number of answer calls**. All conditions use the same
 model, reasoning effort and per-call output limit (15,000 tokens, reasoning included). The configured maximum
@@ -181,8 +180,9 @@ outcomes are **identical** to an uninterrupted trial, and no call succeeded twic
 
 ## Limitations
 
-- The matching rule, the 4th B/H round and the treatment of G and A are design decisions awaiting approval. They
-  are not settled methodology.
+- The matching rule, the 4th B/H round and the treatment of G and A were approved on 2026-12-19 as design
+  decisions; they are choices, not settled methodology. Since Phase 10, G's increment includes up to 3 feedback
+  calls (G1 / G2 / G3: up to 9 / 12 / 15).
 - Matching on calls is a proxy. Prompt lengths differ by condition (cross-examination points, monitor inputs),
   so input tokens are not matched. Hidden reasoning cannot be observed.
 - The cost ceiling is deliberately loose. The typical estimate is not available until enough real calls exist.
