@@ -37,7 +37,16 @@ the objections the agents raise. Each objection gets a stable identifier, and ev
 transition is recorded with the agent responsible and its justification. Unresolved objections are shown
 again in every later stage until they are resolved or retracted. The database refuses deletion and
 rewriting of objection history. E makes exactly the calls of C (`docs/OBJECTION_REGISTRY.md`). The P2-E
-prompts are drafts awaiting approval.
+prompts were approved on 2026-12-19; E still waits for the P2-C prompts.
+
+**Phase 7 (Reasoning Integrity Monitor) is built (2026-12-19).** Conditions P2-D (P2-C with the monitor) and
+P2-F (P2-E with the monitor). After each round, the monitor reviews each agent's observable change of
+assessment and returns a validated, structured finding. The finding's evidence references are checked
+against what the monitor was given. A configured policy may request one bounded corrective reassessment per
+agent and round, and a corrective answer is never reviewed again. Draft integrity test cases (synthetic
+matched pairs) and an offline evaluation measure detection accuracy; the labels still need independent
+review. D and F are not compute-matched yet (`docs/REASONING_INTEGRITY.md`). The monitor prompts are drafts
+awaiting approval.
 
 ## Paper 001 system (inherited, unchanged)
 
@@ -166,6 +175,9 @@ cd frontend && npm run build                         # type-check + build
 | `docs/STRUCTURED_CROSS_EXAMINATION.md` | **Paper 002:** P2-C, compute matching, staged batches, scoring verification, limitations |
 | `backend/app/objections.py` | **Paper 002:** the Persistent Objection Registry (P2-E): registration, lifecycle policy, history |
 | `docs/OBJECTION_REGISTRY.md` | **Paper 002:** P2-E, objection lifecycle with a worked example, integrity guarantees, limitations |
+| `backend/app/integrity.py`, `backend/app/agents/integrity.py` | **Paper 002:** the Reasoning Integrity Monitor (P2-D, P2-F): monitor and corrective requests, output validation, policy, views, proxy metrics |
+| `backend/app/integrity_eval.py`, `backend/app/fixtures/integrity_cases.json`, `scripts/evaluate_integrity_monitor.py` | **Paper 002:** integrity test cases (draft labels) and the detection-accuracy measurement (dry run by default) |
+| `docs/REASONING_INTEGRITY.md` | **Paper 002:** P2-D / P2-F, monitor inputs and outputs, policy, corrective review, compute, evaluation, limitations |
 | `docs/ADVERSARIAL_EVALUATION.md` | **Paper 002:** exposure conditions, fixtures, label isolation, paired trials, outcomes, limitations |
 | `docs/BASELINE_DELIBERATION.md` | **Paper 002:** the baseline architectures, prompts, compute matching, approval gates, limitations |
 | `scripts/download_madbench.py`, `scripts/verify_madbench_scoring.py` | **Paper 002:** pinned MAD Bench download; hand-check and upstream re-score of stored MAD Bench evaluations |

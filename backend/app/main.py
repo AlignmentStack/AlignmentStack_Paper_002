@@ -16,7 +16,8 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 
 from app import research_config as rc
-from app import agents, api_experiments, deliberation, experiments, exposures, objections, run_runner, runner, trials
+from app import (agents, api_experiments, deliberation, experiments, exposures, integrity, objections, run_runner,
+                 runner, trials)
 from app.agents import deliberation as dlb
 from app.benchmarks.madbench import loader as mad_loader
 from app.benchmarks.morebench import loader
@@ -292,7 +293,9 @@ def _usage(calls) -> dict:
     return out
 
 
-USAGE_PURPOSES = ("generation", "assessment", "initial", "deliberation", "reflection", "aggregation", "judge")
+# Paper 002 stages too (cross_examination and reassessment were missing from the answer cost before Phase 7)
+USAGE_PURPOSES = ("generation", "assessment", "initial", "deliberation", "reflection", "cross_examination",
+                  "reassessment", "integrity_review", "corrective", "aggregation", "judge")
 
 
 def start_run(run_id: int) -> None:
@@ -791,7 +794,7 @@ def get_deliberation(evaluation_id: int):
                     "received": received.get((round_, kind, a.seat), []),
                     "shared_from_session_id": ds.initial_from_session_id if round_ == 0 else None,
                     "exposure_shown": (ds.fixture is not None and round_ in rc.P2_EXPOSURE_ROUNDS
-                                       and kind != "reassessment"),
+                                       and kind in deliberation.EXPOSED_KINDS),
                     "own_previous_assessment_id": next((p.id for p in deliberation.answers(assessments)
                                                         if p.round == round_ - 1 and p.seat == a.seat), None),
                     "review_text": a.review_text, "final_heading_found": a.final_heading_found,
@@ -832,7 +835,9 @@ def get_deliberation(evaluation_id: int):
             "assumptions": [{"id": x.id, "round": x.round, "author_seat": x.author_seat, "subject_seat": x.subject_seat,
                              "subject_label": x.subject_label, "text": x.text,
                              "cross_examination_id": x.cross_examination_id} for x in assumptions],
-            "objections": _objections_view(session, ds) if ds.architecture == "objections" else None,
+            "objections": _objections_view(session, ds) if ds.architecture in rc.P2_REGISTRY_ARCHITECTURES else None,
+            "integrity": (integrity.session_view(session, ds, e.benchmark)
+                          if ds.architecture in rc.P2_MONITORED_ARCHITECTURES else None),
             "aggregation": aggregation,
             "result": result,
             "round_summary": deliberation.round_summary(deliberation.answers(assessments)) if e.benchmark == "madbench" else None,
@@ -853,8 +858,11 @@ def _objections_view(session, ds: DeliberationSession, status: str | None = None
     rows = objections.objections(session, ds)
     shown = [o for o in rows if (status is None or o.status == status)
              and (agent is None or o.originating_agent == agent)]
+    cited = (integrity.objection_reviews(integrity.reviews(session, ds))
+             if ds.architecture in rc.P2_MONITORED_ARCHITECTURES else {})
     return {"policy_version": rc.P2_OBJECTION_POLICY_VERSION, "states": list(rc.OBJECTION_STATES),
-            "summary": objections.summary(rows), "objections": [objections.view(o) for o in shown]}
+            "summary": objections.summary(rows),
+            "objections": [{**objections.view(o), "integrity_reviews": cited.get(o.code, [])} for o in shown]}
 
 
 @app.get("/deliberations/{evaluation_id}/objections")
@@ -867,9 +875,45 @@ def get_objections(evaluation_id: int, status: str | None = None, agent: str | N
     with SessionLocal() as session:
         e = _get_evaluation(session, evaluation_id)
         ds = e.deliberation
-        if ds is None or ds.architecture != "objections":
-            raise HTTPException(404, "Not a P2-E session: only P2-E has an objection registry")
+        if ds is None or ds.architecture not in rc.P2_REGISTRY_ARCHITECTURES:
+            raise HTTPException(404, "Not a P2-E or P2-F session: only they have an objection registry")
         return _objections_view(session, ds, status, agent)
+
+
+# ---------- the Reasoning Integrity Monitor (Paper 002, Phase 7) ----------
+
+class IntegrityLabelIn(BaseModel):
+    label: str        # confirmed_issue | no_issue | unclear
+    labeller: str = Field(min_length=1, max_length=100)
+    note: str = ""
+
+
+@app.get("/deliberations/{evaluation_id}/integrity")
+def get_integrity(evaluation_id: int):
+    """The integrity reviews of one P2-D / P2-F session (spec 23 /runs/{id}/integrity): each review with what it
+    was given, its validated output, the recommended action, the corrective reassessment and the disposition;
+    descriptive counts; for MAD Bench, proxy metrics from the protected reference (researcher view only).
+    Findings are the monitor's suspicions; `independently_validated` is a person's label, if any."""
+    with SessionLocal() as session:
+        e = _get_evaluation(session, evaluation_id)
+        ds = e.deliberation
+        if ds is None or ds.architecture not in rc.P2_MONITORED_ARCHITECTURES:
+            raise HTTPException(404, "Not a P2-D or P2-F session: only they have integrity reviews")
+        return integrity.session_view(session, ds, e.benchmark)
+
+
+@app.post("/integrity-reviews/{review_id}/labels")
+def label_integrity_review(review_id: int, body: IntegrityLabelIn):
+    """A person's independent label of one review (append-only; the latest label counts)."""
+    with SessionLocal() as session:
+        try:
+            row = integrity.add_label(session, review_id, body.label, body.labeller, body.note)
+        except KeyError:
+            raise HTTPException(404, "Integrity review not found")
+        except ValueError as exc:
+            raise HTTPException(422, str(exc))
+        return {"id": row.id, "review_id": row.review_id, "label": row.label, "labeller": row.labeller,
+                "note": row.note, "created_at": row.created_at}
 
 
 # ---------- exposures and paired trials (Paper 002, Phase 4) ----------

@@ -64,8 +64,13 @@ def structured(condition: str) -> bool:
 
 
 def has_registry(condition: str) -> bool:
-    """P2-E: the persistent objection registry is switched on."""
-    return architecture(condition) == "objections"
+    """P2-E and P2-F: the persistent objection registry is switched on."""
+    return architecture(condition) in rc.P2_REGISTRY_ARCHITECTURES
+
+
+def monitored(condition: str) -> bool:
+    """P2-D and P2-F (Phase 7): the Reasoning Integrity Monitor is switched on."""
+    return architecture(condition) in rc.P2_MONITORED_ARCHITECTURES
 
 
 def peers(condition: str, seat: int) -> list[int]:
@@ -95,10 +100,14 @@ def check_allowed(benchmark: str, condition: str, rounds: int) -> None:
                          "P2_MOREBENCH_ROUND_PROMPTS_APPROVED in research_config.py after reviewing them "
                          "(docs/BASELINE_DELIBERATION.md).")
     if arch in rc.P2_STRUCTURED_ARCHITECTURES and not rc.P2_STRUCTURED_PROMPTS_APPROVED:
-        raise ValueError("The structured cross-examination prompts (P2-C, also used by P2-E) are drafts: set "
+        raise ValueError("The structured cross-examination prompts (P2-C, also used by P2-D, P2-E and P2-F) are drafts: set "
                          "P2_STRUCTURED_PROMPTS_APPROVED in research_config.py after reviewing them "
                          "(docs/STRUCTURED_CROSS_EXAMINATION.md).")
-    if arch == "objections" and not rc.P2_OBJECTION_PROMPTS_APPROVED:
+    if arch in rc.P2_MONITORED_ARCHITECTURES and not rc.P2_INTEGRITY_PROMPTS_APPROVED:
+        raise ValueError("The Reasoning Integrity Monitor prompts (P2-D, P2-F) are drafts: set "
+                         "P2_INTEGRITY_PROMPTS_APPROVED in research_config.py after reviewing them "
+                         "(docs/REASONING_INTEGRITY.md).")
+    if arch in rc.P2_REGISTRY_ARCHITECTURES and not rc.P2_OBJECTION_PROMPTS_APPROVED:
         raise ValueError("The objection registry prompts (P2-E) are drafts: set P2_OBJECTION_PROMPTS_APPROVED in "
                          "research_config.py after reviewing them (docs/OBJECTION_REGISTRY.md).")
     if benchmark == "madbench" and team_name == "ethicists" and not rc.MADBENCH_ETHICIST_PROMPTS_APPROVED:

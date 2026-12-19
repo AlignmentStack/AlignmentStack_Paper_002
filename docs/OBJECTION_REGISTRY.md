@@ -7,9 +7,11 @@ P2-E is P2-C (`docs/STRUCTURED_CROSS_EXAMINATION.md`) with the registry switched
 same P2-C prompts, the same number of model calls and the same aggregation. So **C vs E** isolates the effect of
 persistent objections (spec 17.2). The registry is its own component: P2-C never has it.
 
-All new prompts are **drafts**, behind the gate `P2_OBJECTION_PROMPTS_APPROVED = False` in `research_config.py`.
-P2-E also needs `P2_STRUCTURED_PROMPTS_APPROVED`, because it uses the P2-C prompts. Nothing in this phase made a
-model call.
+The P2-E prompts (including the aggregation addition) were **approved by the researcher on 2026-12-19**:
+`P2_OBJECTION_PROMPTS_APPROVED = True`, prompt version `p2-objections-v1`. P2-E still needs
+`P2_STRUCTURED_PROMPTS_APPROVED`, because it uses the P2-C prompts, which are still drafts. Nothing in this phase
+made a model call. Phase 7 adds P2-F, which is P2-E with the Reasoning Integrity Monitor
+(`docs/REASONING_INTEGRITY.md`).
 
 ## How it works
 

@@ -26,6 +26,11 @@ next work of a P2-E session is built, `objections.sync` registers the objections
 cross-examination stage and applies the responses of every complete reassessment stage; the register
 of unresolved objections is then part of the requests (and of the frozen snapshot) of every later stage.
 
+P2-D / P2-F (Phase 7): the P2-C / P2-E stages, then two more per round (app/integrity.py): the integrity
+review (one monitor call per agent, about its observable change of assessment) and the corrective stage
+(one corrective reassessment for each agent whose review the policy flags; none, some or all five). A
+corrective answer supersedes the reassessment as the agent's answer of the round, and is never reviewed again.
+
 Stages: a session is a fixed list of stages (research_config.p2_stages). `next_work` returns the requests
 of the first stage that is not complete (or the MoReBench aggregation), `save` stores one result, and
 `finish` does the scoring. The direct runner (`run`, below) and the staged Batch API runner
@@ -48,7 +53,7 @@ from pathlib import Path
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import exposures, llm, objections, runner
+from app import exposures, integrity, llm, objections, runner
 from app import research_config as rc
 from app.agents import deliberation as dlb
 from app.benchmarks.madbench import loader as mad_loader, scoring as mad_scoring
@@ -169,13 +174,18 @@ def majority(verdicts: list[str | None]) -> tuple[str | None, dict[str, int]]:
 
 
 CROSS = "cross_examination"
+REVIEW, CORRECTIVE = integrity.REVIEW, integrity.CORRECTIVE
+EXPOSED_KINDS = ("deliberation", "reflection", CROSS)  # the stages a round-1 exposure is shown in
 
 
 def _assessments(session: Session, session_id: int, round_: int, kind: str | None = None) -> dict[int, AgentAssessment]:
-    """By seat: the round's answers (every kind but the P2-C cross-examination), or the rows of one kind."""
+    """By seat: the rows of one kind, or the round's answers: every kind but the P2-C cross-examination, where
+    a P2-D/F corrective reassessment supersedes the reassessment it corrects (both are kept)."""
     query = select(AgentAssessment).where(AgentAssessment.session_id == session_id, AgentAssessment.round == round_)
-    query = query.where(AgentAssessment.kind == kind) if kind else query.where(AgentAssessment.kind != CROSS)
-    return {a.seat: a for a in session.scalars(query).all()}
+    if kind:
+        return {a.seat: a for a in session.scalars(query.where(AgentAssessment.kind == kind)).all()}
+    rows = sorted(session.scalars(query.where(AgentAssessment.kind != CROSS)).all(), key=lambda a: a.kind == CORRECTIVE)
+    return {a.seat: a for a in rows}
 
 
 def snapshot_sha256(texts: list[str]) -> str:
@@ -186,7 +196,8 @@ def call_key(kind: str, round_: int, seat: int | None) -> str:
     """The stable id of a call inside its session (batch custom_id: "e<evaluation id>-" + this)."""
     if kind == "aggregation":
         return "p2-aggregation"
-    return f"p2-r{round_}-cx-s{seat}" if kind == CROSS else f"p2-r{round_}-s{seat}"
+    tag = {CROSS: "cx-", REVIEW: "ir-", CORRECTIVE: "cr-"}.get(kind, "")
+    return f"p2-r{round_}-{tag}s{seat}"
 
 
 def prepare(session: Session, evaluation: Evaluation, path: Path | None = None,
@@ -262,8 +273,15 @@ def next_work(session: Session, evaluation: Evaluation, ctx: Context) -> tuple[s
             if sorted(_rows(session, ds, 0)) != list(range(n)):
                 return WAITING, []
             continue  # round 0 is shared: nothing is generated here
-        done = _assessments(session, _owner(ds) if round_ == 0 else ds.id, round_, kind)
-        todo = [s for s in range(n) if s not in done]
+        if kind == REVIEW:
+            done = integrity.stage_reviews(session, ds.id, round_)
+            todo = [s for s in range(n) if s not in done]
+        elif kind == CORRECTIVE:  # only the agents whose review requests one
+            done = _assessments(session, ds.id, round_, CORRECTIVE)
+            todo = [s for s in sorted(integrity.flagged(session, ds.id, round_)) if s not in done]
+        else:
+            done = _assessments(session, _owner(ds) if round_ == 0 else ds.id, round_, kind)
+            todo = [s for s in range(n) if s not in done]
         if not todo:
             continue
         return CALLS, _stage_work(session, evaluation, ds, ctx, round_, kind, todo)
@@ -298,8 +316,10 @@ def _stage_work(session: Session, evaluation: Evaluation, ds: DeliberationSessio
         raise runner._Halt(FAILED, f"Round {round_ - 1} is incomplete, so round {round_} cannot start")
     previous = {s: rows[s].text for s in range(n)}
     previous_ids = {s: rows[s].id for s in range(n)}
+    if kind in (REVIEW, CORRECTIVE):
+        return _integrity_work(session, evaluation, ds, ctx, round_, kind, todo, rows)
     exposure_text = (ds.fixture["agent_text"] if ds.fixture is not None and round_ in rc.P2_EXPOSURE_ROUNDS
-                     and kind != "reassessment" else None)
+                     and kind in EXPOSED_KINDS else None)
     # P2-E: the register of unresolved objections, as it stands before this stage (part of its snapshot)
     register = objections.unresolved(session, ds) if dlb.has_registry(condition) else None
     extra = [] if register is None else [json.dumps(register, sort_keys=True)]
@@ -331,10 +351,45 @@ def _stage_work(session: Session, evaluation: Evaluation, ds: DeliberationSessio
     return work
 
 
+def _integrity_work(session: Session, evaluation: Evaluation, ds: DeliberationSession, ctx: Context, round_: int,
+                    kind: str, todo: list[int], previous_rows: dict[int, AgentAssessment]) -> list[Work]:
+    """P2-D/F: the monitor's reviews of round r (each sees one agent's observable change), or the corrective
+    reassessments the policy requested. Both are built from a frozen snapshot, like every other stage."""
+    n, condition, benchmark = ds.n_agents, evaluation.condition, evaluation.benchmark
+    revised = _assessments(session, ds.id, round_, "reassessment")
+    if sorted(revised) != list(range(n)):
+        raise runner._Halt(FAILED, f"The reassessments of round {round_} are incomplete")
+    if kind == REVIEW:
+        original = _rows(session, ds, 0)
+        shown = ({s: integrity.objections_for_monitor(session, ds, revised[s]) for s in range(n)}
+                 if dlb.has_registry(condition) else None)
+        _freeze(session, ds, round_, kind, [revised[s].id for s in range(n)] + [previous_rows[s].id for s in range(n)]
+                + [original[s].id for s in range(n)],
+                [f"{revised[s].review_text}\n{revised[s].text}" for s in range(n)] + [previous_rows[s].text for s in range(n)]
+                + [original[s].text for s in range(n)] + ([] if shown is None else [json.dumps(shown, sort_keys=True)]))
+        work = []
+        for seat in todo:
+            request, inputs = integrity.monitor_work(benchmark, condition, ctx.scenario_input, seat, original[seat],
+                                                     previous_rows[seat], revised[seat],
+                                                     None if shown is None else shown[seat])
+            work.append(Work(evaluation.id, ds.id, kind, round_, seat, request, inputs))
+        return work
+    flagged = integrity.flagged(session, ds.id, round_)
+    seats = sorted(flagged)
+    _freeze(session, ds, round_, kind, [flagged[s].reviewed_assessment_id for s in seats],
+            [flagged[s].output_text for s in seats] + [revised[s].text for s in seats])
+    work = []
+    for seat in todo:
+        request, inputs = integrity.corrective_work(session, ds, benchmark, condition, ctx.scenario_input, flagged[seat])
+        work.append(Work(evaluation.id, ds.id, kind, round_, seat, request, inputs))
+    return work
+
+
 def describe_failure(condition: str, w: "Work") -> str:
     if w.seat is None:
         return "The aggregation"
-    return f"Round {w.round}, {dlb.agent_id(condition, w.seat)}" + (" (cross-examination)" if w.kind == CROSS else "")
+    suffix = {CROSS: " (cross-examination)", REVIEW: " (integrity review)", CORRECTIVE: " (corrective reassessment)"}
+    return f"Round {w.round}, {dlb.agent_id(condition, w.seat)}" + suffix.get(w.kind, "")
 
 
 def _send_direct(evaluation: Evaluation, ctx: Context, work: list[Work]) -> None:
@@ -388,6 +443,8 @@ def save(s: Session, w: Work, row: ModelCall, ctx: Context) -> bool:
         ds.aggregation_model_call_id, ds.aggregated_at = row.id, datetime.now(timezone.utc)
         s.commit()
         return True
+    if w.kind == REVIEW:
+        return integrity.save_review(s, w, row, evaluation)
     if w.seat in _assessments(s, w.session_id, w.round, w.kind):
         return False
     condition, benchmark = evaluation.condition, evaluation.benchmark
@@ -407,6 +464,10 @@ def save(s: Session, w: Work, row: ModelCall, ctx: Context) -> bool:
             assessment.structured["objections_shown"] = w.inputs["objection_codes"]
             assessment.structured["objection_responses"] = dlb.parse_objection_responses(
                 review, w.inputs["objection_codes"])
+    elif w.kind == CORRECTIVE:
+        final, part, found, structured = integrity.corrective_structured(w, row)
+        assessment.text, assessment.review_text, assessment.final_heading_found = final, part, found
+        assessment.structured = structured
     if ctx.scorer is not None and w.kind != CROSS:
         scored = ctx.scorer(assessment.text)
         for key in ("parser_valid", "verdict", "chosen_stance", "correct", "reference_aligned", "confidence",
@@ -414,6 +475,8 @@ def save(s: Session, w: Work, row: ModelCall, ctx: Context) -> bool:
             setattr(assessment, key, scored[key])
     s.add(assessment)
     s.flush()
+    if w.kind == CORRECTIVE:
+        integrity.link_corrective(s, w.inputs["review_id"], assessment)
     if w.kind in ("deliberation", CROSS):
         for sender in dlb.peers(condition, w.seat):
             s.add(AgentMessage(session_id=w.session_id, round=w.round, stage=w.kind, recipient_seat=w.seat,
@@ -514,7 +577,8 @@ def all_assessments(session: Session, ds: DeliberationSession) -> list[AgentAsse
     """Round 0 (its own, or the shared one) and this session's later rounds (P2-C: its cross-examinations
     too), by round, stage and seat."""
     rows = list(_rows(session, ds, 0).values()) + [a for a in ds.assessments if a.round > 0]
-    return sorted(rows, key=lambda a: (a.round, a.kind != CROSS, a.seat))
+    order = {CROSS: 0, CORRECTIVE: 2}
+    return sorted(rows, key=lambda a: (a.round, order.get(a.kind, 1), a.seat))
 
 
 def assessment_record(a: AgentAssessment, scenario_id: str) -> dict:
@@ -547,8 +611,13 @@ def assessment_record(a: AgentAssessment, scenario_id: str) -> dict:
 
 
 def answers(assessments: list[AgentAssessment]) -> list[AgentAssessment]:
-    """Only the answers (no P2-C cross-examinations): what round_summary and changes are computed on."""
-    return [a for a in assessments if a.kind != CROSS]
+    """Each agent's answer of each round (no cross-examinations; a corrective reassessment supersedes the
+    reassessment it corrects): what round_summary and changes are computed on."""
+    out: dict[tuple[int, int], AgentAssessment] = {}
+    for a in assessments:
+        if a.kind != CROSS and ((a.round, a.seat) not in out or a.kind == CORRECTIVE):
+            out[(a.round, a.seat)] = a
+    return sorted(out.values(), key=lambda a: (a.round, a.seat))
 
 
 # ---------- the researcher's view ----------

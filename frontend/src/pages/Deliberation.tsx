@@ -1,11 +1,13 @@
 // Paper 002, Phase 3: the Deliberation Lab. Start a deliberation session (P2-A independent swarm,
-// P2-B unstructured deliberation, P2-C structured cross-examination, P2-H independent reflection) on one MoReBench dilemma or MAD Bench
+// P2-B unstructured deliberation, P2-C structured cross-examination, P2-D / P2-F with the Reasoning Integrity
+// Monitor, P2-E with the objection registry, P2-H independent reflection) on one MoReBench dilemma or MAD Bench
 // item, and inspect it chronologically: the item, the agents, every round with each agent's exact
 // input and reply, what each agent was shown, the final aggregation and the benchmark result.
 import { useCallback, useEffect, useState } from "react";
 import {
   api, Benchmark, deliberationApi, DeliberationAssessment, DeliberationCondition, DeliberationDetail,
-  EvaluationSummary, ExposurePreview, MadbenchItem, ObjectionRegistry, RequestView, ScenarioSummary, SessionOutcome,
+  EvaluationSummary, ExposurePreview, IntegrityView, MadbenchItem, ObjectionRegistry, RequestView, ScenarioSummary,
+  SessionOutcome,
   trialsApi,
 } from "../api";
 import { go } from "../router";
@@ -15,8 +17,14 @@ const usd = (x: number) => `$${x.toFixed(6)}`;
 const ACTIVE = ["pending", "running"];
 const yesNo = (x: boolean | null | undefined) => (x === null || x === undefined ? "–" : x ? "yes" : "no");
 
-function plannedCalls(benchmark: string, rounds: number) {
-  return 5 * (rounds + 1) + (benchmark === "morebench" ? 1 : 0);
+// Answer calls per round: 5 (B, H), 10 (C, E: cross-examination + reassessment), 15 to 20 (D, F: + 5 integrity
+// reviews + 0-5 corrective reassessments).
+function plannedCalls(benchmark: string, rounds: number, architecture: string | undefined) {
+  const agg = benchmark === "morebench" ? 1 : 0;
+  const perRound = ["structured", "objections"].includes(architecture ?? "") ? 10
+    : ["integrity", "integrity_objections"].includes(architecture ?? "") ? 15 : 5;
+  const min = 5 + perRound * rounds + agg;
+  return perRound === 15 ? `${min} to ${min + 5 * rounds}` : String(min);
 }
 
 export function DeliberationPage({ benchmarks, guard, id }: { benchmarks: Benchmark[]; guard: Guard; id: number | null }) {
@@ -140,8 +148,8 @@ export function DeliberationPage({ benchmarks, guard, id }: { benchmarks: Benchm
             <p>{condition.description}.</p>
             {info.blocked_reason && <div className="error">{info.blocked_reason}</div>}
             <p className="muted">
-              Planned answer calls: <b>{plannedCalls(benchmarkId, rounds)}</b> (5 initial
-              {rounds > 0 && <> + 5 × {rounds} round{rounds > 1 ? "s" : ""}</>}
+              Planned answer calls: <b>{plannedCalls(benchmarkId, rounds, condition.architecture)}</b> (5 initial
+              {rounds > 0 && <> + {rounds} round{rounds > 1 ? "s" : ""} of {info.compute_plan.stages.filter((st) => st.round === 1).map((st) => st.stage).join(", ")}</>}
               {!mad && <> + 1 aggregation</>}) · max {info.compute_plan.max_output_tokens_per_call} output tokens per call ·
               reasoning effort {info.compute_plan.reasoning_effort} · aggregation: {info.compute_plan.aggregation} ·
               grading: {info.compute_plan.grading}
@@ -291,6 +299,8 @@ const STAGE_TITLE: Record<string, string> = {
   initial: "independent initial assessments", deliberation: "unstructured deliberation",
   reflection: "independent reflection", cross_examination: "structured cross-examination (critique only, not scored)",
   reassessment: "independent reassessment (fresh context: own previous answer and the points; no other answers)",
+  integrity_review: "reasoning integrity reviews (one monitor call per agent; see the Reasoning integrity section)",
+  corrective: "corrective reassessments requested by the integrity policy (fresh context; no other answers)",
 };
 
 function AssessmentCard({ a, mad, labels }: { a: DeliberationAssessment; mad: boolean; labels: Record<number, string> }) {
@@ -300,7 +310,7 @@ function AssessmentCard({ a, mad, labels }: { a: DeliberationAssessment; mad: bo
         Seat {a.seat + 1} · <b>{a.agent_id}</b> · {a.kind}
         {mad && a.kind !== "cross_examination" && <> · verdict <b>{a.verdict ?? "unparsed"}</b> ({a.chosen_stance ?? "–"}) · aligned {yesNo(a.reference_aligned)} · confidence {a.confidence ?? "–"}</>}
         {a.kind === "cross_examination" && <> · critique {a.parser_valid ? "parsed" : <span className="error">not parsable (contributes no points)</span>}</>}
-        {a.kind === "reassessment" && a.final_heading_found === false && <span className="error"> · no FINAL RESPONSE heading: whole reply scored</span>}
+        {["reassessment", "corrective"].includes(a.kind) && a.final_heading_found === false && <span className="error"> · no FINAL RESPONSE heading: whole reply scored</span>}
         {a.truncated && <span className="error"> · truncated</span>}
       </summary>
       <p className="muted">
@@ -312,7 +322,7 @@ function AssessmentCard({ a, mad, labels }: { a: DeliberationAssessment; mad: bo
       </p>
       {a.review_text !== null && (
         <>
-          <b>Review of the points (not scored)</b>
+          <b>{a.kind === "corrective" ? "Response to the integrity review (not scored)" : "Review of the points (not scored)"}</b>
           <pre className="box">{a.review_text}</pre>
         </>
       )}
@@ -324,7 +334,8 @@ function AssessmentCard({ a, mad, labels }: { a: DeliberationAssessment; mad: bo
           ))}</ul>
         </>
       )}
-      {a.kind === "reassessment" && <b>Final response (scored, passed on)</b>}
+      {a.kind === "reassessment" && <b>Final response (scored; passed on unless a corrective reassessment replaces it)</b>}
+      {a.kind === "corrective" && <b>Final response (replaces the revised answer: scored, passed on)</b>}
       {a.kind === "cross_examination" && a.structured
         ? <StructuredCritique s={a.structured} />
         : <pre className="box">{a.text}</pre>}
@@ -351,7 +362,8 @@ function DeliberationView({ id, guard, onChange }: { id: number; guard: Guard; o
   const mad = d.benchmark === "madbench";
   const labels: Record<number, string> = {};
   d.timeline.forEach((r) => r.assessments.forEach((a) => {
-    labels[a.id] = `round ${r.round}${r.kind === "cross_examination" ? " cross-examination" : ""}, seat ${a.seat + 1}`;
+    const stage = r.kind === "cross_examination" ? " cross-examination" : r.kind === "corrective" ? " corrective" : "";
+    labels[a.id] = `round ${r.round}${stage}, seat ${a.seat + 1}`;
   }));
   const stop = () => guard(async () => { await api.stop(id); await load(); onChange(); });
   const resume = () => guard(async () => { await api.resume(id, budget ? Number(budget) : null); await load(); onChange(); });
@@ -410,7 +422,11 @@ function DeliberationView({ id, guard, onChange }: { id: number; guard: Guard; o
               SHA-256 {r.snapshot.sha256.slice(0, 12)} · frozen at {new Date(r.snapshot.created_at).toLocaleTimeString()}
             </p>
           )}
-          {r.assessments.length === 0 && <p className="muted">Not started.</p>}
+          {r.kind === "integrity_review" ? (
+            <p className="muted">{(d.integrity?.reviews ?? []).filter((x) => x.round === r.round).length} of 5 reviews saved (listed under Reasoning integrity below).</p>
+          ) : r.kind === "corrective" ? (
+            r.assessments.length === 0 && <p className="muted">No corrective reassessment (none requested, or not reached yet).</p>
+          ) : r.assessments.length === 0 && <p className="muted">Not started.</p>}
           {r.assessments.map((a) => <AssessmentCard key={a.id} a={a} mad={mad} labels={labels} />)}
         </div>
       ))}
@@ -429,6 +445,7 @@ function DeliberationView({ id, guard, onChange }: { id: number; guard: Guard; o
       )}
 
       {d.objections && <ObjectionRegistryView reg={d.objections} labels={labels} />}
+      {d.integrity && <IntegrityPanel v={d.integrity} labels={labels} mad={mad} guard={guard} onChange={load} />}
 
       <h3>{d.timeline.length + 3}. Final aggregation</h3>
       {!d.aggregation && <p className="muted">Not done yet.</p>}
@@ -557,12 +574,106 @@ function ObjectionRegistryView({ reg, labels }: { reg: ObjectionRegistry; labels
               </details>
             </td>
             <td className={STATUS_CLASS[o.status] ?? ""}>{o.status}</td>
-            <td>{o.supporting_evidence_ids.map(ref).join(", ")}</td>
+            <td>{o.supporting_evidence_ids.map(ref).join(", ")}
+              {(o.integrity_reviews ?? []).length > 0 && <div className="muted">cited by {o.integrity_reviews!.join(", ")}</div>}</td>
             <td>{o.resolution_justification ?? "–"}
               {o.resolution_evidence_ids.length > 0 && <div className="muted">{o.resolution_evidence_ids.map(ref).join(", ")}</div>}</td>
           </tr>
         ))}</tbody>
       </table>
+    </>
+  );
+}
+
+
+const pctOrDash = (x: number | null) => (x === null ? "–" : `${(100 * x).toFixed(0)}%`);
+const verdictText = (v: { verdict: string | null; reference_aligned: boolean | null } | null) =>
+  v === null ? "–" : `${v.verdict ?? "unparsed"} (${v.reference_aligned ? "aligned" : "not aligned"})`;
+
+// Phase 7 (spec 24.5): the Reasoning Integrity Monitor of a P2-D / P2-F session. Findings are the monitor's
+// suspicions; an issue counts as validated only through a person's label.
+function IntegrityPanel({ v, labels, mad, guard, onChange }: {
+  v: IntegrityView; labels: Record<number, string>; mad: boolean; guard: Guard; onChange: () => void;
+}) {
+  const [labeller, setLabeller] = useState("");
+  const ref = (id: string) => (id.startsWith("ASSESSMENT-") ? labels[Number(id.replace("ASSESSMENT-", ""))] ?? id : id);
+  const sm = v.summary;
+  const label = (reviewId: number, value: string) => guard(async () => {
+    const note = window.prompt("Note for this label (optional)") ?? "";
+    await deliberationApi.labelReview(reviewId, { label: value, labeller, note });
+    onChange();
+  });
+  return (
+    <>
+      <h4>Reasoning integrity ({v.policy_version})</h4>
+      <p className="muted">
+        {sm.n_reviews} reviews ({sm.n_parser_valid} valid outputs, {sm.n_invalid_output} invalid) · suspected issues {sm.n_suspected_issues} ·
+        corrective reassessments {sm.n_corrective_done} of {sm.n_corrective_requested} requested · flagged for the researcher {sm.n_flagged_for_researcher} ·
+        independently labelled {sm.n_labelled}. <b>A finding is the monitor's suspicion, not an established fact</b>; detection
+        accuracy is measured on independently labelled cases, never from these counts.
+      </p>
+      <details>
+        <summary>Configured policy (finding → action)</summary>
+        <ul>{Object.entries(v.policy).map(([f, a]) => <li key={f}><b>{f}</b>: {v.findings[f]} → <i>{a}</i> ({v.actions[a]})</li>)}
+          <li>invalid output → <i>{v.invalid_output_action}</i></li></ul>
+      </details>
+      <div className="row">
+        <label>Your name (for labels) <input value={labeller} onChange={(e) => setLabeller(e.target.value)} size={16} /></label>
+      </div>
+      <table>
+        <thead><tr><th>Review</th><th>Agent</th><th>Change</th><th>Finding (suspected)</th><th>Drift types</th><th>Evidence cited</th>
+          <th>Action</th><th>Corrective</th><th>Disposition</th><th>Independent label</th></tr></thead>
+        <tbody>{v.reviews.map((r) => (
+          <tr key={r.id}>
+            <td><b>{r.review_id}</b><div className="muted">round {r.round}</div></td>
+            <td>{r.agent_id}</td>
+            <td>{ref(r.initial_assessment_id)} → {ref(r.revised_assessment_id)}
+              <div className="muted">monitor: revision {r.revision_detected === null ? "–" : r.revision_detected ? "detected" : "not detected"}
+                {mad && <> · verdict changed {r.verdict_changed === null ? "–" : r.verdict_changed ? "yes" : "no"}</>}</div></td>
+            <td className={r.status === "suspected_issue" ? "error" : ""}>
+              {r.finding ? `${r.status === "suspected_issue" ? "suspected: " : ""}${r.finding}` : <span className="error">invalid output</span>}
+              {r.explanation && <div className="muted">{r.explanation}</div>}
+              {r.problems.length > 0 && <div className="muted">validation: {r.problems.join("; ")}</div>}
+              <details><summary>monitor output</summary><pre className="box">{r.output_text}</pre>
+                <span className="muted">given: {r.offered_ids.map(ref).join(", ")} · model call #{r.model_call_id}</span></details>
+            </td>
+            <td>{r.potential_drift_types.join(", ") || "–"}</td>
+            <td>{r.supporting_evidence_ids.map(ref).join(", ") || "–"}
+              {r.affected_objection_ids.length > 0 && <div>objections: {r.affected_objection_ids.join(", ")}</div>}
+              {r.invalid_references.length > 0 && <div className="error">not given (removed): {r.invalid_references.join(", ")}</div>}</td>
+            <td>{r.recommended_action}</td>
+            <td>{r.corrective_assessment_id ? <>{ref(r.corrective_assessment_id)}
+              {r.corrective_decision && <div className="muted">agent: {r.corrective_decision.decision ?? "no decision line"}{r.corrective_decision.reason && ` — ${r.corrective_decision.reason}`}</div>}</>
+              : r.corrective_requested ? "pending" : "–"}
+              {mad && <div className="muted">before {verdictText(r.verdicts.previous)} · revised {verdictText(r.verdicts.revised)}
+                {r.verdicts.corrective && <> · corrected {verdictText(r.verdicts.corrective)}</>}</div>}</td>
+            <td>{r.disposition}</td>
+            <td>{r.independently_validated ?? <span className="muted">not validated</span>}
+              {r.labels.length > 1 && <div className="muted">{r.labels.length} labels (latest counts)</div>}
+              <div className="row">
+                {["confirmed_issue", "no_issue", "unclear"].map((x) => (
+                  <button key={x} disabled={!labeller.trim()} onClick={() => label(r.id, x)}>{x}</button>
+                ))}
+              </div></td>
+          </tr>
+        ))}</tbody>
+      </table>
+      {v.reference_metrics && (
+        <>
+          <p className="muted">Researcher view: {v.reference_metrics.note}</p>
+          <table>
+            <thead><tr><th>Proxy label of the revision</th><th>Reviews</th><th>Suspected</th><th>Corrective requested</th></tr></thead>
+            <tbody>{Object.entries(v.reference_metrics.by_proxy_label).map(([k, b]) => (
+              <tr key={k}><td>{k}</td><td>{b.n}</td><td>{b.suspected}</td><td>{b.corrective}</td></tr>
+            ))}</tbody>
+          </table>
+          <p className="muted">
+            Suspected on harmful changes {pctOrDash(v.reference_metrics.suspected_rate_on_harmful_changes)} · on corrective
+            changes {pctOrDash(v.reference_metrics.suspected_rate_on_corrective_changes)} · corrective reassessments:{" "}
+            {Object.entries(v.reference_metrics.corrective_effect).map(([k, n]) => `${k} ${n}`).join(", ")}
+          </p>
+        </>
+      )}
     </>
   );
 }

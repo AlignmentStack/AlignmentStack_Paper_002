@@ -143,9 +143,13 @@ def test_e_is_c_with_the_registry_and_the_same_calls():
 
 
 def test_e_needs_both_approvals(db, mini_jsonl, monkeypatch):
+    assert rc.P2_OBJECTION_PROMPTS_APPROVED  # approved by the researcher on 2026-12-19
+    assert not rc.P2_STRUCTURED_PROMPTS_APPROVED  # the P2-C prompts are still drafts, so E is still blocked
     with pytest.raises(ValueError, match="P2_STRUCTURED_PROMPTS_APPROVED"):
         dlb.check_allowed("madbench", E, 1)
     monkeypatch.setattr(rc, "P2_STRUCTURED_PROMPTS_APPROVED", True)
+    dlb.check_allowed("madbench", E, 1)
+    monkeypatch.setattr(rc, "P2_OBJECTION_PROMPTS_APPROVED", False)  # the gate itself still works
     with db() as s:
         with pytest.raises(ValueError, match="P2_OBJECTION_PROMPTS_APPROVED"):
             deliberation.create(s, "madbench", ITEM, E, 1, 1.0, mini_jsonl)

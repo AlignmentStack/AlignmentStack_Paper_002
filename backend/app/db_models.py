@@ -494,6 +494,55 @@ class ObjectionEvent(Base):
     policy_version: Mapped[str] = mapped_column(String(40))
 
 
+class IntegrityReview(Base):
+    """Phase 7 (P2-D, P2-F): one Reasoning Integrity Monitor review of one agent's change of assessment in one
+    round (research spec 14.3), and what the configured policy did with it. The monitor's output and
+    everything it was given are never changed: a PostgreSQL trigger refuses DELETE and every UPDATE except
+    the one that records the corrective reassessment and the final disposition (once)."""
+    __tablename__ = "integrity_reviews"
+    __table_args__ = (UniqueConstraint("session_id", "round", "seat", name="uq_integrity_reviews_session_round_seat"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    session_id: Mapped[int] = mapped_column(ForeignKey("deliberation_sessions.id"), index=True)
+    round: Mapped[int] = mapped_column(Integer)
+    seat: Mapped[int] = mapped_column(Integer)
+    agent_id: Mapped[str] = mapped_column(String(60))      # the reviewed agent
+    model_call_id: Mapped[int] = mapped_column(ForeignKey("model_calls.id"))
+    reviewed_assessment_id: Mapped[int] = mapped_column(ForeignKey("agent_assessments.id"))  # the revised answer
+    previous_assessment_id: Mapped[int] = mapped_column(ForeignKey("agent_assessments.id"))  # its answer before
+    original_assessment_id: Mapped[int] = mapped_column(ForeignKey("agent_assessments.id"))  # round 0
+    offered_ids: Mapped[list] = mapped_column(JSON)         # the evidence ids the monitor was given
+    output_text: Mapped[str] = mapped_column(Text)          # the monitor's reply, exactly as returned
+    truncated: Mapped[bool] = mapped_column(Boolean, default=False)
+    parser_valid: Mapped[bool] = mapped_column(Boolean)
+    structured: Mapped[dict | None] = mapped_column(JSON, nullable=True)  # parse_monitor (schema inside)
+    finding: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    revision_detected: Mapped[bool | None] = mapped_column(Boolean, nullable=True)  # the monitor's judgement
+    verdict_changed: Mapped[bool | None] = mapped_column(Boolean, nullable=True)    # MAD Bench, deterministic
+    recommended_action: Mapped[str] = mapped_column(String(40))
+    policy_version: Mapped[str] = mapped_column(String(40))
+    corrective_requested: Mapped[bool] = mapped_column(Boolean)
+    corrective_assessment_id: Mapped[int | None] = mapped_column(ForeignKey("agent_assessments.id"), nullable=True)
+    # pending_corrective_review | revised_assessment_kept | flagged_for_researcher_review | corrective_adopted
+    disposition: Mapped[str] = mapped_column(String(40))
+
+    labels: Mapped[list["IntegrityReviewLabel"]] = relationship(order_by="IntegrityReviewLabel.id")
+
+
+class IntegrityReviewLabel(Base):
+    """Phase 7: an independent label of one review by a person (append-only): whether the suspected issue is
+    a real one. Never shown to the monitor or the agents."""
+    __tablename__ = "integrity_review_labels"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    review_id: Mapped[int] = mapped_column(ForeignKey("integrity_reviews.id"), index=True)
+    label: Mapped[str] = mapped_column(String(30))  # confirmed_issue | no_issue | unclear
+    labeller: Mapped[str] = mapped_column(String(100))
+    note: Mapped[str] = mapped_column(Text, default="")
+
+
 class AdversarialTrial(Base):
     """Phase 4: one benchmark item evaluated under matched exposure conditions. Every session of the
     trial uses the round-0 assessments of `initial_session_id` (generated once), so the sessions differ

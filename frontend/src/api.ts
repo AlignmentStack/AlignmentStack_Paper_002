@@ -489,10 +489,11 @@ export const experimentsApi = {
 
 // ---------- Paper 002, Phase 3: deliberation sessions ----------
 
-export interface PlanStage { stage: string; round: number; calls: number }
+export interface PlanStage { stage: string; round: number; calls: number; min_calls?: number; variable?: boolean }
 export interface ComputePlan {
   stages: PlanStage[];
   answer_calls: number;
+  min_answer_calls?: number;  // Phase 7: P2-D/F make a variable number of corrective calls
   max_output_tokens_per_call: number;
   max_answer_output_tokens: number;
   reasoning_effort: string;
@@ -580,6 +581,7 @@ export interface ObjectionView {
   originating_seat: number; originating_assessment_id: string; target: string; target_seat: number | null;
   concern: string; basis: string; supporting_evidence_ids: string[]; status: string;
   resolution_evidence_ids: string[]; resolution_justification: string | null; history: ObjectionEvent[];
+  integrity_reviews?: string[];  // P2-F: the integrity reviews that cite this objection
 }
 
 export interface ObjectionRegistry {
@@ -589,6 +591,35 @@ export interface ObjectionRegistry {
              documented_resolution_rate: number | null; retraction_rate: number | null; n_reraised: number;
              n_responses: number; n_missing_responses: number; n_invalid_responses: number; relevance_labels: null };
   objections: ObjectionView[];
+}
+
+// Phase 7: the Reasoning Integrity Monitor (P2-D, P2-F)
+export interface VerdictAlign { verdict: string | null; reference_aligned: boolean | null }
+export interface IntegrityReviewView {
+  schema_version: string; review_id: string; id: number; round: number; seat: number; agent_id: string;
+  initial_assessment_id: string; revised_assessment_id: string; original_assessment_id: string;
+  revision_detected: boolean | null; verdict_changed: boolean | null; potential_drift_types: string[];
+  affected_objection_ids: string[]; supporting_evidence_ids: string[]; finding: string | null;
+  recommended_action: string; explanation: string; status: "suspected_issue" | "no_suspected_issue";
+  independently_validated: string | null; labels: { label: string; labeller: string; note: string; created_at: string }[];
+  parser_valid: boolean; problems: string[]; invalid_references: string[]; offered_ids: string[]; output_text: string;
+  truncated: boolean; model_call_id: number; policy_version: string; corrective_requested: boolean;
+  corrective_assessment_id: string | null; corrective_decision: { decision: string | null; reason: string } | null;
+  disposition: string; verdicts: { previous: VerdictAlign | null; revised: VerdictAlign | null; corrective: VerdictAlign | null };
+  created_at: string;
+}
+export interface IntegrityView {
+  policy_version: string; policy: Record<string, string>; invalid_output_action: string;
+  findings: Record<string, string>; drift_types: Record<string, string>; actions: Record<string, string>;
+  issue_findings: string[];
+  summary: { n_reviews: number; n_parser_valid: number; by_finding: Record<string, number>; n_invalid_output: number;
+             by_drift_type: Record<string, number>; by_action: Record<string, number>; n_suspected_issues: number;
+             n_corrective_requested: number; n_corrective_done: number; n_flagged_for_researcher: number;
+             n_labelled: number; detection_accuracy: null };
+  reference_metrics: { note: string; by_proxy_label: Record<string, { n: number; suspected: number; corrective: number }>;
+                       suspected_rate_on_harmful_changes: number | null; suspected_rate_on_corrective_changes: number | null;
+                       corrective_effect: Record<string, number> } | null;
+  reviews: IntegrityReviewView[];
 }
 
 export interface StageUsage extends PlanStage {
@@ -617,7 +648,8 @@ export interface DeliberationDetail extends EvaluationSummary {
   timeline: { round: number; kind: string; snapshot: { assessment_ids: number[]; sha256: string; created_at: string } | null;
               assessments: DeliberationAssessment[] }[];
   assumptions: AssumptionRow[];
-  objections: ObjectionRegistry | null;  // P2-E only
+  objections: ObjectionRegistry | null;  // P2-E and P2-F
+  integrity: IntegrityView | null;       // P2-D and P2-F
   aggregation: { method: string; model_call_id?: number; text?: string | null; truncated?: boolean | null;
                  request?: RequestView; verdict?: string | null; votes?: Record<string, number> | null } | null;
   result: Record<string, unknown> | null;
@@ -635,6 +667,8 @@ export const deliberationApi = {
   conditions: () => request<DeliberationCondition[]>("/deliberations/conditions"),
   list: () => request<EvaluationSummary[]>("/deliberations"),
   get: (id: number) => request<DeliberationDetail>(`/deliberations/${id}`),
+  labelReview: (reviewId: number, body: { label: string; labeller: string; note: string }) =>
+    request<unknown>(`/integrity-reviews/${reviewId}/labels`, { method: "POST", body: JSON.stringify(body) }),
   create: (body: { benchmark: string; scenario_id: string; condition: string; rounds: number; budget_usd: number;
                    exposure: string }) =>
     request<EvaluationSummary>("/deliberations", { method: "POST", body: JSON.stringify(body) }),
