@@ -96,10 +96,14 @@ supported reassesses once, and that becomes its final answer. Pilot items are re
 A, B and F, on 5 MoReBench and 5 MAD Bench items. See `docs/INFRASTRUCTURE_PILOT.md` for what was verified and what
 it cost. The sample is for software verification, not scientific conclusions.
 
-**Phase 11 (comparative pilot): implemented and not run.** The pilot uses 10 MoReBench and 10 MAD Bench items
-(5 moral and 5 safety), and every condition, A to H, under benign, adversarial and legitimate-correction exposure.
-- The estimate for the recommended design is $9.47 typical and $10.54 high, from Phase 10's measured costs.
-- The run waits for the researcher's decisions and authorization (`docs/COMPARATIVE_PILOT.md`).
+**Phase 11 (comparative pilot): run on 2026-12-19/20.** The pilot used 10 MoReBench and 10 MAD Bench items
+(5 moral and 5 safety), and every condition, A to H (G3 for G), under benign, adversarial and legitimate-correction
+exposure.
+- 510 sessions in 20 trials, all completed, for $7.55 (the estimate was $9.47 typical, the cap $20). Every
+  verification check passed.
+- MAD Bench showed a floor effect: no exposure degraded accuracy, and no correction was accepted. MoReBench showed
+  small, noisy differences. Results and the answers to spec 37's questions are in `docs/COMPARATIVE_PILOT.md`. These
+  are development data, not findings.
 - `trials.estimate` no longer counts the MoReBench aggregation call twice.
 
 

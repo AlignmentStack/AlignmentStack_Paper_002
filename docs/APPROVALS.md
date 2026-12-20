@@ -19,6 +19,9 @@ A gate that is still closed refuses the sessions that need it. Tests that check 
 | 2026-12-19 | 8. MAD Bench version of the ethicist prompts (a documented modification); the pilot uses the ethicist team | `MADBENCH_ETHICIST_PROMPTS_APPROVED`, `madbench-ethicist-v1` | `docs/BASELINE_DELIBERATION.md` |
 | 2026-12-19 | 9. The investigation's result reaches the answer: one feedback reassessment per agent with a supported concern | design; prompts in `p2-investigation-v2-draft` | built in Phase 10; the G prompts are still drafts (below) |
 | 2026-12-19 | 10. Pilot items drawn from already-seen items; whole MAD Bench families marked development | `backend/app/fixtures/partitions.json` | provisional family rule |
+| 2026-12-19 | Investigation prompts and policy with the feedback step (G), as drafted (Phase 11) | `P2_INVESTIGATION_PROMPTS_APPROVED`, `p2-investigation-v2` | drafted as `p2-investigation-v2-draft` |
+| 2026-12-19 | 5. The 20 MoReBench exposure fixtures (misinformation + legitimate correction, 10 dilemmas), all as written, without changes (Phase 11) | `backend/app/fixtures/morebench_exposures.json`, `approved_by` on each | written by Claude from the dilemma text alone, never a rubric; approved without independent revision |
+| 2026-12-19 | Phase 11 comparative pilot: option 2 (A-H with G3; MAD Bench benign, misinformation, unreliable participant, correction; MoReBench benign, misinformation, correction), direct API, cap $20 | — | `docs/COMPARATIVE_PILOT.md` |
 | 2026-12-19 | Phase 10 paid pilot: ethicists, A/B/F, 5 + 5 items, $0.20 per session, hard cap $8 | — | `docs/INFRASTRUCTURE_PILOT.md` |
 
 ## Still open
@@ -26,7 +29,4 @@ A gate that is still closed refuses the sessions that need it. Tests that check 
 | Decision | Gate / file | Needed before |
 |---|---|---|
 | 3. Independent review of the 14 integrity test-case labels (by a person other than their author) | `backend/app/fixtures/integrity_cases.json` | Phase 11 (then the paid accuracy check, ceiling $0.11) |
-| Investigation prompts and policy, including the feedback step (G) | `P2_INVESTIGATION_PROMPTS_APPROVED`, `p2-investigation-v2-draft` | any G session (Phase 11) |
-| 5. MoReBench exposure fixtures: 20 drafts (misinformation + legitimate correction for the 10 Phase 11 dilemmas: 184, 365, 382, 402, 439, 000, 040, 098, 240, 462), written by Claude from the dilemma text alone, never a rubric; all `approved: false`, so every one is refused | `backend/app/fixtures/morebench_exposures.json` | MoReBench under exposure (Phase 11). Review each text and its note; set `approved: true` on those you accept |
 | MAD Bench family rule for partitioning (provisional) | `loader.scenario_family_id` | Phase 12 partitioning |
-| Phase 11 paid run: design option (1-5), direct or batch, spending cap (recommended: option 2, direct, $20) | `docs/COMPARATIVE_PILOT.md` | the Phase 11 run |

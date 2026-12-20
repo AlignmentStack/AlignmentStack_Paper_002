@@ -14,8 +14,9 @@ The concern step is the same request in all three configurations (a test checks 
 only in what the independent reviewer is given.
 
 **Status:**
-- The prompts are **drafts** (`p2-investigation-v2-draft`: v2 adds the feedback step, Phase 10). The gate is
-  `P2_INVESTIGATION_PROMPTS_APPROVED = False`. The P2-C and integrity prompts G builds on were approved on
+- The prompts were **approved on 2026-12-19 as drafted** (Phase 11): `p2-investigation-v2` (v2 adds the
+  feedback step, Phase 10), gate `P2_INVESTIGATION_PROMPTS_APPROVED = True`. The text below calls them drafts:
+  it describes them as written before that approval. The P2-C and integrity prompts G builds on were approved on
   2026-12-19.
 
 ## Feedback reassessment (Phase 10, researcher's decision 9 of 2026-12-19)

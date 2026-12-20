@@ -26,9 +26,19 @@ def test_selection_is_fixed_balanced_and_reuses_the_phase_10_items():
     assert all(cp._madbench_eligible(i, cp.MADBENCH_ALL_EXPOSURES) for i in s["madbench"])
 
 
-def test_the_design_refuses_what_is_not_approved_and_never_drops_it_silently():
+def test_the_design_refuses_what_is_not_approved_and_never_drops_it_silently(draft_gates, monkeypatch, tmp_path):
+    import json
+    from app import exposures
+    drafts = json.loads(exposures.MOREBENCH_FIXTURES.read_text())
+    for f in drafts["fixtures"]:
+        f["approved"] = False
+    path = tmp_path / "drafts.json"
+    path.write_text(json.dumps(drafts))
+    monkeypatch.setattr(exposures, "MOREBENCH_FIXTURES", path)
+    for gate in ("P2_STRUCTURED_PROMPTS_APPROVED", "P2_INTEGRITY_PROMPTS_APPROVED", "MADBENCH_ETHICIST_PROMPTS_APPROVED",
+                 "MADBENCH_EXPOSURE_TEMPLATES_APPROVED", "P2_MOREBENCH_ROUND_PROMPTS_APPROVED"):
+        monkeypatch.setattr(rc, gate, True)  # only G stays closed
     d = cp.design()
-    assert rc.P2_INVESTIGATION_PROMPTS_APPROVED is False  # G3 waits for the researcher
     assert {r["condition"] for r in d["refused"] if "condition" in r} == {"G3"}
     mb_refused = {(r["scenario_id"], r["exposure"]) for r in d["refused"] if r.get("benchmark") == "morebench"
                   and "exposure" in r}
@@ -38,6 +48,14 @@ def test_the_design_refuses_what_is_not_approved_and_never_drops_it_silently():
     assert full["refused"] == [] and len(full["bodies"]) == 20
     assert sum(cp.n_sessions(b) for b in full["bodies"]) == 20 * cp.requested_sessions(cp.CONDITIONS, cp.EXPOSURES[
         "madbench"]) == 440
+
+
+def test_the_approved_design_runs_as_requested():
+    """The researcher's Phase 11 decisions: G approved, the 20 MoReBench fixtures approved; option 2."""
+    d = cp.design(exposure_map={"madbench": ["benign", "misinformation", "unreliable_participant",
+                                             "legitimate_correction"]})
+    assert d["refused"] == []
+    assert sum(cp.n_sessions(b) for b in d["bodies"]) == 10 * (1 + 7 * 4) + 10 * (1 + 7 * 3) == 510
 
 
 def test_the_estimate_needs_measurements_and_adds_up(db):

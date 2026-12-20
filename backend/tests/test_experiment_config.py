@@ -443,7 +443,7 @@ def test_the_approvals_of_2026_12_19():
     """Recorded decisions: approved gates and versions; the investigation prompts (G) are still drafts."""
     from tests.conftest import APPROVED_2026_12_19
     assert all(getattr(rc, gate) for gate in APPROVED_2026_12_19)
-    assert not rc.P2_INVESTIGATION_PROMPTS_APPROVED and rc.P2G_PROMPT_VERSION.endswith("-draft")
+    assert rc.P2_INVESTIGATION_PROMPTS_APPROVED and rc.P2G_PROMPT_VERSION == "p2-investigation-v2"  # Phase 11
     for version in (rc.P2C_PROMPT_VERSION, rc.P2D_PROMPT_VERSION, rc.P2_MOREBENCH_ROUND_PROMPT_VERSION,
                     rc.MADBENCH_ETHICIST_PROMPT_VERSION, rc.EXPOSURE_FIXTURES_VERSION, rc.P2_COMPUTE_MATCHING_VERSION):
         assert not version.endswith("-draft")

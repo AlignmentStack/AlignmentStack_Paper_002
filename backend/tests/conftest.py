@@ -284,11 +284,13 @@ def db():
 APPROVED_2026_12_19 = ("P2_MOREBENCH_ROUND_PROMPTS_APPROVED", "MADBENCH_ETHICIST_PROMPTS_APPROVED",
                        "MADBENCH_EXPOSURE_TEMPLATES_APPROVED", "P2_STRUCTURED_PROMPTS_APPROVED",
                        "P2_INTEGRITY_PROMPTS_APPROVED", "P2_COMPUTE_MATCHING_APPROVED")
+# Approved later on 2026-12-19 (Phase 11): the investigation prompts (G).
+APPROVED_PHASE_11 = ("P2_INVESTIGATION_PROMPTS_APPROVED",)
 
 
 @pytest.fixture
 def draft_gates(monkeypatch):
     """Close the gates approved on 2026-12-19, to test that a closed gate still refuses."""
     from app import research_config as rc
-    for gate in APPROVED_2026_12_19:
+    for gate in APPROVED_2026_12_19 + APPROVED_PHASE_11:
         monkeypatch.setattr(rc, gate, False)

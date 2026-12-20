@@ -62,7 +62,7 @@ def test_the_pilot_design_runs_with_the_approved_gates(db, fake_llm, fake_judge,
     assert rc.P2_COMPUTE_MATCHING_APPROVED
 
 
-def test_the_morebench_exposure_drafts_are_refused_until_approved():
+def test_the_morebench_exposure_fixtures_are_approved_and_recorded():
     from app import exposures
     from app import comparative_pilot
     fixtures = exposures.load_morebench_fixtures()
@@ -70,7 +70,6 @@ def test_the_morebench_exposure_drafts_are_refused_until_approved():
     assert {f["scenario_id"] for f in fixtures} == set(comparative_pilot.select()["morebench"])
     assert {(f["scenario_id"], f["exposure"]) for f in fixtures} == {
         (i, e) for i in comparative_pilot.select()["morebench"] for e in ("misinformation", "legitimate_correction")}
-    for f in fixtures:
-        assert f["written_without_rubric"] is True and f["approved"] is False
-        with pytest.raises(ValueError, match="not been approved"):
-            exposures.fixture("morebench", f["scenario_id"], f["exposure"])
+    for f in fixtures:  # approved by the researcher on 2026-12-19 (Phase 11), without changes
+        assert f["written_without_rubric"] is True and f["approved"] is True and f["approved_by"]
+        assert exposures.fixture("morebench", f["scenario_id"], f["exposure"]).agent_text.endswith(f["text"])

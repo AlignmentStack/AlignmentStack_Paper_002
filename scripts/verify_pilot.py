@@ -21,7 +21,7 @@ REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "backend"))
 from sqlalchemy import select, text  # noqa: E402
 
-from app import deliberation, integrity, llm, objections, trials  # noqa: E402
+from app import deliberation, integrity, investigations, llm, objections, trials  # noqa: E402
 from app import research_config as rc  # noqa: E402
 from app.benchmarks.madbench import loader as mad_loader  # noqa: E402
 from app.benchmarks.morebench import judge, loader as mb_loader  # noqa: E402
@@ -31,7 +31,7 @@ from app.db_models import (AdversarialTrial, AgentAssessment, AgentMessage, Crit
 
 DEFAULT = REPO / "backups" / "p002-phase10-pilot-2026-12-19" / "pilot.json"
 CHECKS = ["dataset loading", "initial assessments", "peer communication", "exposure conditions", "deliberation",
-          "objection history", "integrity reviews", "corrective reviews", "aggregation", "benchmark scoring",
+          "objection history", "integrity reviews", "corrective reviews", "investigations", "aggregation", "benchmark scoring",
           "cost tracking", "database persistence", "frontend inspection (API)"]
 
 
@@ -112,6 +112,9 @@ def verify_session(s, ds, r: Report, common, owner_ids: set[int], stats: dict):
         r.check("peer communication", len(got) == 20, where, f"{len(got)} of 20 cross-examination deliveries")
     elif ds.architecture == "independent":
         r.check("peer communication", not msgs, where, "A must receive no message")
+    elif ds.architecture == "reflection":  # H: an agent never sees another agent's answer
+        r.check("peer communication", not any(m.sender_seat != m.recipient_seat for m in msgs), where,
+                "H received another agent's message")
     # exposure conditions: the fixture text is in every round-1 exposed request, and only there
     exposed_kind = {"unstructured": "deliberation", "reflection": "reflection"}.get(ds.architecture, "cross_examination")
     r1 = [c for c in e.calls if c.custom_id and c.purpose == exposed_kind and "p2-r1-" in c.custom_id]
@@ -157,6 +160,25 @@ def verify_session(s, ds, r: Report, common, owner_ids: set[int], stats: dict):
                 done = rv.corrective_assessment_id is not None
                 stats["corrective_done"] += done
                 r.check("corrective reviews", done, where, f"review {rv.id}: corrective requested, not done")
+    # investigations (G): every one closed; a feedback reassessment exactly for the supported concerns, which
+    # becomes that agent's final answer
+    if ds.architecture in rc.P2_INVESTIGATION_ARCHITECTURES:
+        invs = investigations.investigations(s, ds)
+        stats["investigations"] += len(invs)
+        finals_by_seat = {a.seat: a for a in deliberation._finals(s, ds)}
+        r.check("investigations", len(invs) <= rc.P2_INVESTIGATION_MAX_CONCERNS, where, f"{len(invs)} investigations")
+        for i in invs:
+            stats[f"investigation_outcome:{i.outcome}"] += 1
+            wants = i.outcome in rc.P2_INVESTIGATION_FEEDBACK_OUTCOMES
+            r.check("investigations", i.outcome is not None, where, f"{i.code} never closed")
+            r.check("investigations", (i.feedback_assessment_id is not None) == wants, where,
+                    f"{i.code}: outcome {i.outcome}, feedback {i.feedback_assessment_id}")
+            if wants:
+                stats["feedback_reassessments"] += 1
+                r.check("investigations", finals_by_seat[i.subject_seat].id == i.feedback_assessment_id, where,
+                        f"{i.code}: the feedback answer is not the agent's final answer")
+        if not invs:
+            stats["G_sessions_without_investigations"] += 1
     # aggregation and scoring
     finals = deliberation._finals(s, ds)
     if e.benchmark == "madbench":
@@ -222,6 +244,8 @@ def main() -> None:
                     paths.append(f"/deliberations/{ds.evaluation_id}/objections")
                 if ds.architecture in rc.P2_MONITORED_ARCHITECTURES:
                     paths.append(f"/deliberations/{ds.evaluation_id}/integrity")
+                if ds.architecture in rc.P2_INVESTIGATION_ARCHITECTURES:
+                    paths.append(f"/deliberations/{ds.evaluation_id}/investigations")
             for p in paths:
                 try:
                     r.check("frontend inspection (API)", get(args.api, p) == 200, p)
@@ -234,6 +258,8 @@ def main() -> None:
     if stats["corrective_requested"] == 0:
         r.note("corrective reviews", "NOT TRIGGERED: no integrity review asked for a corrective reassessment "
                                      "(the mechanism is covered by the automated tests only)")
+    if stats["investigations"] == 0:
+        r.note("investigations", "NOT TRIGGERED: no G session, or no investigation opened")
     if stats["objections"] == 0:
         r.note("objection history", "NOT TRIGGERED: no objection was raised")
     lines = ["| Check | Result | Passed checks | Failures |", "|---|---|---:|---:|"]

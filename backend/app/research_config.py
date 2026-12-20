@@ -1414,8 +1414,10 @@ def _p2d_snapshot(benchmark: str, rounds: int) -> dict:
 # most of the interrogation protocol's safety gain; the untrusted agent's answer added an increment
 # indistinguishable from zero. A different setting (code security), so here it is a hypothesis to test (G1 vs G3).
 # ===========================================================================
-P2_INVESTIGATION_PROMPTS_APPROVED = False  # APPROVAL GATE: the prompts below are DRAFTS (not in the snapshot)
-P2G_PROMPT_VERSION = "p2-investigation-v2-draft"  # v2: the feedback step (Phase 10)
+# APPROVAL GATE: the investigation prompts and policy, with the feedback step. Approved by the researcher on
+# 2026-12-19 as drafted (Phase 11), so that G3 runs in the comparative pilot; drafted as p2-investigation-v2-draft.
+P2_INVESTIGATION_PROMPTS_APPROVED = True
+P2G_PROMPT_VERSION = "p2-investigation-v2"  # v2: the feedback step (Phase 10)
 P2_INVESTIGATION_SCHEMA_VERSION = "p2-investigation-v1"
 P2_INVESTIGATION_POLICY_VERSION = "p2-investigation-policy-v1"
 P2_INVESTIGATION_MAX_CONCERNS = 3      # investigations per session
