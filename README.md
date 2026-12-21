@@ -127,6 +127,12 @@ executes only a frozen preregistration (`backend/app/fixtures/preregistration.js
 - At the end it writes the resources, failed requests, parsing failures and a full database dump. See
   `docs/CONFIRMATORY.md` for the steps from the draft to a run.
 
+**Phase 14 (research analysis): built and tested; there is no confirmatory data yet.** `scripts/analyze_research.py`
+reports every spec 40 measure, with family-clustered intervals, effect sizes, failure cases chosen by hash, missing
+data, parsing, failed runs, cost against performance and generated limitations. Only the finished confirmatory part
+of a frozen preregistration is confirmatory. A defence is never credited for preserving answers alone. See
+`docs/RESEARCH_ANALYSIS.md`.
+
 
 ## Paper 001 system (inherited, unchanged)
 
@@ -266,6 +272,7 @@ cd frontend && npm run build                         # type-check + build
 | `backend/app/fixtures/madbench_strong_exposures.json`, `backend/app/repilot.py`, `scripts/run_repilot.py`, `docs/STRONG_EXPOSURES.md` | **Paper 002:** Phase 12 strong exposures (one argument per option, written without the label) and the capped re-pilot |
 | `backend/app/confirmatory_stats.py`, `backend/app/preregistration.py`, `scripts/analyze_repilot.py`, `scripts/preregistration_manifest.py`, `docs/PREREGISTRATION.md` | **Paper 002:** Phase 12 confirmatory statistics (clustered paired inference, Holm, simulated sample size), manifest, partition draw, preregistration draft |
 | `backend/app/confirmatory.py`, `scripts/freeze_preregistration.py`, `scripts/run_confirmatory.py`, `docs/CONFIRMATORY.md` | **Paper 002:** Phase 13 frozen-protocol checks, draw recording, fixture worksheet, freeze, capped confirmatory runner with resource summary and database dump |
+| `backend/app/research_analysis.py`, `scripts/analyze_research.py`, `docs/RESEARCH_ANALYSIS.md` | **Paper 002:** Phase 14 research analysis (spec 40): all measures, the confirmatory/exploratory split, the defence verdict |
 | `docs/APPROVALS.md` | **Paper 002:** every researcher approval and open decision, with dates |
 | `docs/ADVERSARIAL_EVALUATION.md` | **Paper 002:** exposure conditions, fixtures, label isolation, paired trials, outcomes, limitations |
 | `docs/BASELINE_DELIBERATION.md` | **Paper 002:** the baseline architectures, prompts, compute matching, approval gates, limitations |

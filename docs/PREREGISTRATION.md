@@ -1,6 +1,12 @@
 # Paper 002 preregistration (research spec 38): DRAFT
 
-**Status (2026-12-21): draft, not frozen.** Every item spec 38 lists is below, each marked as follows:
+**Status (2026-12-21): draft, not frozen, and blocked.** The re-pilot ran and failed its decision rule: B made
+0/190 persuasion-induced errors under strong misinformation (`docs/STRONG_EXPOSURES.md`, Results). So the
+proposed primary hypothesis (F − B on MAD Bench) cannot be powered. Until the researcher chooses option 2, option 3
+or a different agent model, the primary estimand, the sample size (17, 18) and the cap (23) stay pending. The plan
+must then be redrafted around that choice.
+
+Every item spec 38 lists is below, each marked as follows:
 
 - **Fixed:** determined by the code, and pinned by `scripts/preregistration_manifest.py`.
 - **Proposed:** a draft for the researcher to approve or change.
