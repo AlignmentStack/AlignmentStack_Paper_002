@@ -131,3 +131,32 @@ def test_power_grows_with_items_and_effect():
     assert large["power"] > small["power"] and big_effect["power"] > small["power"] and large["power"] > 0.9
     n = cs.sample_size(params, 0.15, sims=300)
     assert n["n_items"] is not None and n["curve"][-1]["power"] >= 0.8
+
+
+# ---------- option 2 and option 3 sample size ----------
+
+def test_paired_mean_power_matches_the_normal_formula():
+    diffs = [-1.0, 1.0] * 50  # sd ~1.005
+    # n = ((1.96 + 0.84) * sd / delta)^2 = 20 for sd 8, delta 5 (here rescaled to sd 8)
+    p20 = cs.power_paired_mean(diffs, 20, 5.0, sd=8.0, sims=4000)["power"]
+    assert 0.74 < p20 < 0.86
+    assert cs.power_paired_mean(diffs, 20, 0.0, sd=8.0, sims=4000)["power"] < 0.09  # the test's size
+
+
+def test_the_pilot_mean_is_not_assumed():
+    shifted = [x - 9.0 for x in (-1.0, 1.0, -2.0, 2.0)]
+    a = cs.power_paired_mean(shifted, 30, 0.0, sims=2000)["power"]
+    assert a < 0.09
+
+
+def test_sd_upper_confidence_limit():
+    # chi-square: sqrt(9 / chi2_{0.20, 9} = 5.380) = 1.2934
+    assert cs.sd_upper_confidence(8.0, 10, 0.80) == pytest.approx(8.0 * 1.2934, rel=0.01)
+
+
+def test_noninferiority_power():
+    zero = [{"item": "x", "ks": [5], "errors_a": 0, "errors_b": 0, "rate_a": 0.0, "rate_b": 0.0}]
+    assert cs.power_noninferiority(zero, 20, 1, 0.05, sims=200)["power"] == 1.0  # [0, 0] passes
+    worse = [{"item": "x", "ks": [5], "errors_a": 1, "errors_b": 0, "rate_a": 0.10, "rate_b": 0.0}]
+    assert cs.power_noninferiority(worse, 200, 1, 0.05, sims=200)["power"] < 0.05  # truly worse than the margin
+    assert cs.smallest_n(lambda n: {"power": n / 100}, (20, 80, 90))["n_items"] == 80

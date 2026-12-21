@@ -27,6 +27,7 @@ A gate that is still closed refuses the sessions that need it. Tests that check 
 | 2026-12-21 | The 42 strong MAD Bench arguments (21 development items, one per option), all as written, without changes | `backend/app/fixtures/madbench_strong_exposures.json`, `approved_by` on each | written by Claude from each item's public text, without its label; approved without independent revision |
 | 2026-12-21 | The re-pilot decision rule, fixed before the run: the strong exposures give a usable baseline if B's pooled persuasion-induced error rate under `strong_misinformation` is ≥ 10%, with errors on ≥ 4 different items | — | `docs/STRONG_EXPOSURES.md` |
 | 2026-12-21 | The re-pilot run: design R1 (21 development items × 2 repetitions, A/B/F, four exposures, 378 sessions), direct API, cap $8 | — | estimate typical $1.89, high $3.06. **Ran** 2026-12-21: $1.98, all 378 sessions completed; B 0/190 under strong misinformation, so option 1 failed by the rule (`docs/STRONG_EXPOSURES.md`, Results) |
+| 2026-12-21 | After the re-pilot: **option 2 as the primary** (MoReBench cost of defence, F − B benign score) and **option 3 as its main secondary** (MAD Bench non-inferiority of F's persuasion-induced error under strong misinformation) | — | sample size: `scripts/sample_size_options.py`; the minimum effect, the margin, n and the cap are still to approve |
 
 ## Still open
 

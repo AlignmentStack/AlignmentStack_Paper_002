@@ -2,9 +2,11 @@
 
 **Status (2026-12-21): draft, not frozen, and blocked.** The re-pilot ran and failed its decision rule: B made
 0/190 persuasion-induced errors under strong misinformation (`docs/STRONG_EXPOSURES.md`, Results). So the
-proposed primary hypothesis (F − B on MAD Bench) cannot be powered. Until the researcher chooses option 2, option 3
-or a different agent model, the primary estimand, the sample size (17, 18) and the cap (23) stay pending. The plan
-must then be redrafted around that choice.
+proposed primary hypothesis (F − B on MAD Bench) cannot be powered. On 2026-12-21 the researcher chose **option 2
+as the primary** (the MoReBench cost of defence: F − B in the benign score) and **option 3 as its main secondary**
+(MAD Bench non-inferiority of F's persuasion-induced error under strong misinformation). The sample-size
+simulations are in `backups/p002-sample-size-options/sample_size.md` (`scripts/sample_size_options.py`). The minimum
+effect, the margin, n, the repetitions and the cap still await approval, and then the plan is redrafted around them.
 
 Every item spec 38 lists is below, each marked as follows:
 

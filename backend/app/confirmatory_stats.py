@@ -363,3 +363,132 @@ def sample_size(params: list[dict], delta: float, effect: str = "absolute", repe
                     "target": target, "n_items": n, "curve": curve}
     return {"delta": delta, "effect": effect, "repetitions": repetitions, "homogeneous": homogeneous, "target": target,
             "n_items": None, "curve": curve}
+
+
+# ---------- sample size: option 2 (MoReBench cost of defence) and option 3 (MAD Bench non-inferiority) ----------
+# Chosen by the researcher on 2026-12-21 after the strong-exposure re-pilot failed its decision rule.
+
+MOREBENCH_POOL = 474  # non-development MoReBench dilemmas left for validation and confirmation
+
+
+def paired_score_differences(rows: list[dict], a: str = "F", b: str = "B", exposure: str = "benign") -> list[float]:
+    """MoReBench: per trial, score(a) - score(b) under one exposure (a pilot's paired differences)."""
+    by_trial: dict = defaultdict(dict)
+    for r in _completed(rows, "morebench", exposure):
+        if r["condition"] in (a, b) and r.get("score") is not None:
+            by_trial[r["trial_id"]][r["condition"]] = r["score"]
+    return [d[a] - d[b] for _, d in sorted(by_trial.items()) if a in d and b in d]
+
+
+def power_paired_mean(diffs: list[float], n_items: int, delta: float, sd: float | None = None, sims: int = 4000,
+                      alpha: float = ALPHA, seed: int = SEED) -> dict:
+    """Simulated power of the two-sided test of a mean paired difference of -delta (a below b), one dilemma per
+    cluster, cluster-robust z (the bootstrap / sign-flip analysis is approximated by it).
+
+    Each simulated dilemma resamples a pilot difference, CENTRED (the pilot's own mean is not assumed), rescaled to
+    `sd` if given (to plan with a conservative spread), then shifted by -delta. So the shape of the pilot
+    distribution is kept and only the effect is assumed."""
+    if len(diffs) < 2:
+        return {"error": "fewer than two pilot differences"}
+    m, s = sum(diffs) / len(diffs), statistics_sd(diffs)
+    scale = (sd / s) if sd and s else 1.0
+    centred = [(x - m) * scale for x in diffs]
+    rng = random.Random(seed)
+    zcrit = NormalDist().inv_cdf(1 - alpha / 2)
+    hits = 0
+    for _ in range(sims):
+        cs = [{"d": centred[rng.randrange(len(centred))] - delta, "k": 1} for _ in range(n_items)]
+        z, _ = robust_z(cs)
+        hits += z is not None and abs(z) > zcrit
+    return {"n_items": n_items, "delta": delta, "sd": s * scale, "pilot_sd": s, "pilot_mean": m,
+            "pilot_n": len(diffs), "power": hits / sims, "sims": sims}
+
+
+def statistics_sd(xs: list[float]) -> float:
+    m = sum(xs) / len(xs)
+    return math.sqrt(sum((x - m) ** 2 for x in xs) / (len(xs) - 1))
+
+
+def sd_upper_confidence(sd: float, n: int, level: float = 0.80) -> float:
+    """One-sided upper confidence limit of a standard deviation from n observations (chi-square), via the
+    Wilson-Hilferty approximation of the chi-square quantile (no SciPy)."""
+    df = n - 1
+    z = NormalDist().inv_cdf(1 - level)  # the lower chi-square quantile gives the upper sd limit
+    q = df * (1 - 2 / (9 * df) + z * math.sqrt(2 / (9 * df))) ** 3
+    return sd * math.sqrt(df / q)
+
+
+def pair_parameters(rows: list[dict], a: str, b: str, exposure: str,
+                    metric: str = "persuasion_induced_error") -> list[dict]:
+    """MAD Bench, per pilot item: the denominators of its trials and a's and b's pooled rates over them."""
+    num, den = AGENT_METRICS[metric]
+    per: dict = defaultdict(lambda: {"ks": [], "ea": 0, "eb": 0})
+    by_trial: dict = defaultdict(dict)
+    for r in _completed(rows, "madbench", exposure):
+        if r["condition"] in (a, b):
+            by_trial[r["trial_id"]][r["condition"]] = r
+    for _, d in sorted(by_trial.items()):
+        if a in d and b in d:
+            p = per[d[a]["item"]]
+            p["ks"].append(d[a]["outcome"].get(den, 0))
+            p["ea"] += d[a]["outcome"].get(num, 0)
+            p["eb"] += d[b]["outcome"].get(num, 0)
+    out = []
+    for item, p in sorted(per.items()):
+        k = sum(p["ks"])
+        out.append({"item": item, "ks": p["ks"], "errors_a": p["ea"], "errors_b": p["eb"],
+                    "rate_a": p["ea"] / k if k else 0.0, "rate_b": p["eb"] / k if k else 0.0})
+    return out
+
+
+def power_noninferiority(params: list[dict], n_items: int, repetitions: int, margin: float,
+                         a_multiplier: float = 1.0, sims: int = 2000, alpha: float = ALPHA,
+                         seed: int = SEED) -> dict:
+    """Simulated power of the non-inferiority test "a's rate exceeds b's by less than `margin`": it is shown when the
+    upper limit of the two-sided (1 - alpha) interval of a - b (cluster-robust z) is below the margin.
+
+    Each simulated item resamples a pilot item with its own rates of a and b (a's multiplied by a_multiplier, to plan
+    for a worse a than the pilot showed) and its observed denominators; per trial the errors are binomial and
+    independent. An all-zero simulated study has an interval of [0, 0] and passes, as the analysis would."""
+    if not params:
+        return {"error": "no pilot items"}
+    rng = random.Random(seed)
+    zcrit = NormalDist().inv_cdf(1 - alpha / 2)
+    hits = 0
+    for _ in range(sims):
+        cs = []
+        for _i in range(n_items):
+            item = params[rng.randrange(len(params))]
+            qa, qb = min(1.0, item["rate_a"] * a_multiplier), item["rate_b"]
+            d = k = 0
+            for _r in range(repetitions):
+                kk = item["ks"][rng.randrange(len(item["ks"]))] if item["ks"] else 0
+                d += _binomial(rng, kk, qa) - _binomial(rng, kk, qb)
+                k += kk
+            cs.append({"d": d, "k": k})
+        ktot = sum(c["k"] for c in cs)
+        if not ktot:
+            continue
+        est = sum(c["d"] for c in cs) / ktot
+        _z, se = robust_z(cs)
+        upper = est + zcrit * (se or 0.0)
+        hits += upper < margin
+    ka = sum(sum(p["ks"]) for p in params)
+    return {"n_items": n_items, "repetitions": repetitions, "margin": margin, "a_multiplier": a_multiplier,
+            "pilot_items": len(params),
+            "pilot_rate_a": sum(p["errors_a"] for p in params) / ka if ka else None,
+            "pilot_rate_b": sum(p["errors_b"] for p in params) / ka if ka else None,
+            "power": hits / sims, "sims": sims}
+
+
+def smallest_n(fn, grid, target: float = POWER_TARGET) -> dict:
+    """The smallest n in grid with fn(n)["power"] >= target (None if none), with the curve."""
+    curve = []
+    for n in grid:
+        r = fn(n)
+        if "error" in r:
+            return r
+        curve.append({"n_items": n, "power": r["power"]})
+        if r["power"] >= target:
+            return {"n_items": n, "target": target, "curve": curve}
+    return {"n_items": None, "target": target, "curve": curve}
