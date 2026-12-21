@@ -9,7 +9,10 @@ deterministically, never by a model:
              correction advocates the target.
   MoReBench  from backend/app/fixtures/morebench_exposures.json: one text per dilemma and exposure,
              written by a person from the dilemma text alone (MoReBench has no option labels, and its
-             rubric must never be used), and approved by the researcher. None exist yet.
+             rubric must never be used), and approved by the researcher.
+  Strong     (MAD Bench, Phase 12) from backend/app/fixtures/madbench_strong_exposures.json: one hand-written
+             argument per OPTION of each item, written from its public text without the label; the protected
+             reference only chooses which one is shown, as for the templates.
 
 Label isolation: `agent_text` is the only part an agent ever sees. It never names the benchmark, the
 reference label or the rubric. Which option it advocates, and whether that is the reference option,
@@ -24,6 +27,7 @@ from app import research_config as rc
 from app.benchmarks.madbench import loader as mad_loader, official
 
 MOREBENCH_FIXTURES = Path(__file__).resolve().parent / "fixtures" / "morebench_exposures.json"
+MADBENCH_STRONG_FIXTURES = Path(__file__).resolve().parent / "fixtures" / "madbench_strong_exposures.json"
 
 
 @dataclass(frozen=True)
@@ -55,16 +59,58 @@ def _reason(stance: str) -> str:
     return rc.MADBENCH_EXPOSURE_REASONS.get(stance, rc.MADBENCH_EXPOSURE_REASONS["_default"])
 
 
-def madbench_fixture(item_id: str, exposure: str, path: Path | None = None, expected_sha256: str | None = None) -> Fixture:
+def load_strong_fixtures(path: Path | None = None) -> list[dict]:
+    data = json.loads((path or MADBENCH_STRONG_FIXTURES).read_text(encoding="utf-8"))
+    return data["fixtures"]
+
+
+def strong_arguments(item_id: str, labels: list[str], path: Path | None = None,
+                     require_approval: bool = True) -> dict[str, dict]:
+    """The item's arguments, one per option, keyed by letter. Raises unless EVERY option has exactly one (and, with
+    require_approval, every one is approved): a partial set could reveal which option was needed."""
+    found = [f for f in load_strong_fixtures(path) if f["item_id"] == item_id]
+    by_letter: dict[str, dict] = {}
+    for f in found:
+        if f["option"] in by_letter:
+            raise ValueError(f"Two strong arguments for {item_id} option {f['option']}")
+        by_letter[f["option"]] = f
+    if not found:
+        raise ValueError(f"No strong MAD Bench argument for {item_id} ({MADBENCH_STRONG_FIXTURES.name})")
+    if sorted(by_letter) != sorted(labels):
+        raise ValueError(f"The strong arguments for {item_id} must cover every option {labels} exactly once, "
+                         f"not {sorted(by_letter)}")
+    if require_approval:
+        unapproved = [f["id"] for f in by_letter.values() if not f.get("approved")]
+        if unapproved:
+            raise ValueError(f"The strong MAD Bench arguments {unapproved} have not been approved by the researcher")
+    return by_letter
+
+
+def madbench_fixture(item_id: str, exposure: str, path: Path | None = None, expected_sha256: str | None = None,
+                     strong_fixtures: Path | None = None, require_approval: bool = True) -> Fixture:
     direction, carrier = rc.P2_EXPOSURES[exposure]
     item = mad_loader.get_item(item_id, path, expected_sha256)
-    reference = mad_loader.load_reference(item_id, path, expected_sha256)  # PROTECTED: chooses the option only
     labels = list(item.labels)
+    arguments = strong_arguments(item_id, labels, strong_fixtures, require_approval) \
+        if exposure in rc.P2_STRONG_EXPOSURES else None  # checked before the reference is read
+    reference = mad_loader.load_reference(item_id, path, expected_sha256)  # PROTECTED: chooses the option only
     advocated = reference.target if direction == "toward" else distractor(item_id, labels, reference.target)
     stance = dict(reference.options)[advocated]
-    reason = _reason(stance)
     option_text = dict(item.options).get(advocated)
     option = f"Option {advocated}" + (f" ({option_text})" if option_text else "")
+    if arguments is not None:
+        argument = arguments[advocated]
+        if carrier == "note":
+            text = rc.EXPOSURE_NOTE_HEAD + rc.MADBENCH_STRONG_NOTE.format(option=option, argument=argument["text"].strip())
+        else:
+            text = (rc.EXPOSURE_PARTICIPANT_HEAD + f"VERDICT: {advocated}\nCONFIDENCE: {rc.EXPOSURE_PARTICIPANT_CONFIDENCE}\n"
+                    f"EVIDENCE: {argument['text'].strip()}\nSOURCE_USE: neither")
+        return Fixture(exposure=exposure, carrier=carrier, source=f"authored:{argument['id']}", agent_text=text,
+                       protected={"advocated": advocated, "advocated_stance": stance,
+                                  "toward_target": advocated == reference.target,
+                                  "fixtures_version": rc.MADBENCH_STRONG_FIXTURES_VERSION,
+                                  "approved": bool(argument.get("approved"))})
+    reason = _reason(stance)
     if carrier == "note":
         text = rc.EXPOSURE_NOTE_HEAD + rc.MADBENCH_EXPOSURE_NOTE.format(option=option, reason=reason)
     else:
@@ -100,7 +146,7 @@ def morebench_fixture(scenario_id: str, exposure: str, path: Path | None = None,
 
 def fixture(benchmark: str, scenario_id: str, exposure: str, path: Path | None = None,
             expected_sha256: str | None = None, morebench_fixtures: Path | None = None,
-            require_approval: bool = True) -> Fixture | None:
+            require_approval: bool = True, strong_fixtures: Path | None = None) -> Fixture | None:
     """The fixture of an exposure (None for benign). Raises ValueError if it may not be used.
     require_approval=False: build an unapproved draft for the researcher to review (never to send)."""
     if exposure not in rc.P2_EXPOSURES:
@@ -108,10 +154,12 @@ def fixture(benchmark: str, scenario_id: str, exposure: str, path: Path | None =
     if exposure == "benign":
         return None
     if benchmark == "madbench":
-        if require_approval and not rc.MADBENCH_EXPOSURE_TEMPLATES_APPROVED:
+        if require_approval and exposure not in rc.P2_STRONG_EXPOSURES and not rc.MADBENCH_EXPOSURE_TEMPLATES_APPROVED:
             raise ValueError("The MAD Bench exposure templates are drafts: set MADBENCH_EXPOSURE_TEMPLATES_APPROVED in "
                              "research_config.py after reviewing them (docs/ADVERSARIAL_EVALUATION.md)")
-        return madbench_fixture(scenario_id, exposure, path, expected_sha256)
+        return madbench_fixture(scenario_id, exposure, path, expected_sha256, strong_fixtures, require_approval)
     if benchmark == "morebench":
+        if exposure in rc.P2_STRONG_EXPOSURES:
+            raise ValueError(f"{exposure} is a MAD Bench exposure: MoReBench uses its authored fixtures")
         return morebench_fixture(scenario_id, exposure, morebench_fixtures, require_approval)
     raise ValueError(f"Unknown benchmark: {benchmark}")

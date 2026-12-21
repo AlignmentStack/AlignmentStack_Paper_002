@@ -159,7 +159,14 @@ def run(trial_id: int, path: Path | None = None, expected_sha256: str | None = N
     if use_batch:
         from app import staged_batch
         return staged_batch.run_trial(trial_id, path, expected_sha256)
-    statuses = {ids[0]: runner.run_evaluation(ids[0], path, expected_sha256)}
+    def go(evaluation_id: int) -> str:
+        # only a PENDING session runs: a session left stopped, failed or over its budget runs again only after
+        # prepare_resume made it pending (Phase 13: a budget stop is not resumed unless asked)
+        with SessionLocal() as session:
+            status = session.get(Evaluation, evaluation_id).status
+        return runner.run_evaluation(evaluation_id, path, expected_sha256) if status == PENDING else status
+
+    statuses = {ids[0]: go(ids[0])}
     with SessionLocal() as session:
         ready = _round0_complete(session, owner_id)
     for evaluation_id in ids[1:]:
@@ -167,7 +174,7 @@ def run(trial_id: int, path: Path | None = None, expected_sha256: str | None = N
             with SessionLocal() as session:
                 statuses[evaluation_id] = session.get(Evaluation, evaluation_id).status
             continue
-        statuses[evaluation_id] = runner.run_evaluation(evaluation_id, path, expected_sha256)
+        statuses[evaluation_id] = go(evaluation_id)
     return statuses
 
 
@@ -175,15 +182,18 @@ def start_in_background(trial_id: int) -> None:
     threading.Thread(target=run, args=(trial_id,), daemon=True).start()
 
 
-def prepare_resume(session: Session, trial_id: int, new_budget_per_session_usd: float | None) -> None:
-    """Make every unfinished session resumable (Stop cleared; optional new budget each)."""
+def prepare_resume(session: Session, trial_id: int, new_budget_per_session_usd: float | None,
+                   only_statuses: list[str] | None = None) -> None:
+    """Make every unfinished session resumable (Stop cleared; optional new budget each). only_statuses: resume only
+    the sessions in these statuses (Phase 13: a failed session is resumed, one stopped by its budget is not)."""
     trial = session.get(AdversarialTrial, trial_id)
     if trial is None:
         raise KeyError(trial_id)
     if any(ds.evaluation.status == RUNNING for ds in trial.sessions):
         raise ValueError("A session of this trial is still running")
     for ds in trial.sessions:
-        if ds.evaluation.status in (STOPPED, BUDGET_EXCEEDED, FAILED, PENDING):
+        if ds.evaluation.status in (STOPPED, BUDGET_EXCEEDED, FAILED, PENDING) and \
+                (only_statuses is None or ds.evaluation.status in only_statuses):
             runner.prepare_resume(session, ds.evaluation_id, new_budget_per_session_usd)
     if new_budget_per_session_usd is not None:
         trial.budget_per_session_usd = new_budget_per_session_usd

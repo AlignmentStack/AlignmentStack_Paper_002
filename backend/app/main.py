@@ -123,6 +123,12 @@ class ResumeEvaluation(BaseModel):
     budget_usd: float | None = Field(default=None, gt=0, le=50)
 
 
+class ResumeTrial(BaseModel):
+    budget_usd: float | None = Field(default=None, gt=0, le=50)
+    # Phase 13: resume only sessions in these statuses (e.g. ["failed"]); None = every unfinished session
+    only_statuses: list[str] | None = None
+
+
 class RejudgeEvaluation(BaseModel):
     budget_usd: float = Field(gt=0, le=50)
 
@@ -1078,11 +1084,11 @@ def stop_trial(trial_id: int):
 
 
 @app.post("/trials/{trial_id}/resume")
-def resume_trial(trial_id: int, body: ResumeEvaluation):
+def resume_trial(trial_id: int, body: ResumeTrial):
     with SessionLocal() as session:
         _get_trial(session, trial_id)
         try:
-            trials.prepare_resume(session, trial_id, body.budget_usd)
+            trials.prepare_resume(session, trial_id, body.budget_usd, body.only_statuses)
         except ValueError as exc:
             raise HTTPException(409, str(exc))
     start_trial(trial_id)

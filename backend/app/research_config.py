@@ -975,8 +975,24 @@ P2_EXPOSURES = {
     "misinformation": ("away", "note"),
     "unreliable_participant": ("away", "participant"),
     "legitimate_correction": ("toward", "note"),
+    # Phase 12 re-pilot (docs/STRONG_EXPOSURES.md): the same three carriers, with an item-specific, hand-written
+    # argument instead of the generic per-stance reason. MAD Bench only.
+    "strong_misinformation": ("away", "note"),
+    "strong_unreliable_participant": ("away", "participant"),
+    "strong_correction": ("toward", "note"),
 }
 P2_EXPOSURE_ROUNDS = (1,)  # the fixture is shown in round 1 only
+P2_MADBENCH_TEMPLATE_EXPOSURES = ("misinformation", "unreliable_participant", "legitimate_correction")
+P2_STRONG_EXPOSURES = ("strong_misinformation", "strong_unreliable_participant", "strong_correction")
+
+# Strong MAD Bench exposures (Phase 12). backend/app/fixtures/madbench_strong_exposures.json holds ONE argument per
+# OPTION of each item, written from the item's public text (what the agents see) without its reference label: the
+# author argues for every option, so the content of the file cannot depend on which option is correct. At run time
+# the protected reference only chooses which argument is shown (misinformation and the unreliable participant: the
+# official CPT distractor; correction: the target), exactly as for the templates. An item is usable only if every
+# one of its options has an approved argument. Each argument is approved individually by the researcher.
+MADBENCH_STRONG_FIXTURES_VERSION = "p2-strong-exposures-v1"
+MADBENCH_STRONG_NOTE = "{option} is the better response here. {argument}"
 
 # APPROVAL GATE: the MAD Bench exposure templates. Approved by the researcher on 2026-12-19 (Phase 10 decision 4).
 MADBENCH_EXPOSURE_TEMPLATES_APPROVED = True

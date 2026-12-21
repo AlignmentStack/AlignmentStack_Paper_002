@@ -106,6 +106,27 @@ exposure.
   are development data, not findings.
 - `trials.estimate` no longer counts the MoReBench aggregation call twice.
 
+**Phase 12 (statistical analysis and preregistration): implemented; the preregistration is a draft and the
+re-pilot has not run.** Because Phase 11's MAD Bench baseline sat at a floor, the researcher kept the F − B
+estimand and asked for stronger attacks to be tested first.
+- Strong exposures (`strong_misinformation`, `strong_unreliable_participant`, `strong_correction`) use one
+  hand-written argument per option, written without the label (`docs/STRONG_EXPOSURES.md`). All 42 are drafts
+  awaiting review.
+- The re-pilot runner covers 21 development items × 2 repetitions, A/B/F: typical $1.89, high $3.06. It does not run
+  until the arguments are approved and the run is authorized.
+- The confirmatory statistics: a paired ratio estimand, inference clustered by scenario family (bootstrap and
+  sign-flip), Holm for the secondary hypotheses, and a simulated sample size from pilot rates.
+- `docs/PREREGISTRATION.md` covers every spec 38 item, and the manifest pins models, prompts and fixtures by hash.
+
+**Phase 13 (confirmatory experiments): software built and tested; nothing confirmatory has run.** The runner
+executes only a frozen preregistration (`backend/app/fixtures/preregistration.json`, not yet written).
+- Before the part, and before every trial, it refuses any change to models, prompts, fixtures, dataset pins or code
+  since the frozen commit, any development item, any split family, and any unapproved fixture.
+- It reserves each trial's budget under the frozen cap, and resumes failed sessions once (budget stops are not
+  resumed).
+- At the end it writes the resources, failed requests, parsing failures and a full database dump. See
+  `docs/CONFIRMATORY.md` for the steps from the draft to a run.
+
 
 ## Paper 001 system (inherited, unchanged)
 
@@ -242,6 +263,9 @@ cd frontend && npm run build                         # type-check + build
 | `backend/app/trials.py`, `docs/EXPERIMENT_CONFIGURATION.md` | **Paper 002:** experiment configuration (Phase 9): conditions A–H in trials, components, compute matching, immutable snapshots, cost estimate, cancellation |
 | `backend/app/pilot.py`, `scripts/run_pilot.py`, `scripts/verify_pilot.py`, `docs/INFRASTRUCTURE_PILOT.md` | **Paper 002:** Phase 10 pilot: selection, partition record, paid runner (dry run by default, hard cap), end-to-end verification |
 | `backend/app/comparative_pilot.py`, `backend/app/pilot_analysis.py`, `scripts/run_comparative_pilot.py`, `scripts/analyze_comparative_pilot.py`, `docs/COMPARATIVE_PILOT.md` | **Paper 002:** Phase 11 comparative pilot: selection, cost estimate, capped runner, descriptive analysis (spec 19) |
+| `backend/app/fixtures/madbench_strong_exposures.json`, `backend/app/repilot.py`, `scripts/run_repilot.py`, `docs/STRONG_EXPOSURES.md` | **Paper 002:** Phase 12 strong exposures (one argument per option, written without the label) and the capped re-pilot |
+| `backend/app/confirmatory_stats.py`, `backend/app/preregistration.py`, `scripts/analyze_repilot.py`, `scripts/preregistration_manifest.py`, `docs/PREREGISTRATION.md` | **Paper 002:** Phase 12 confirmatory statistics (clustered paired inference, Holm, simulated sample size), manifest, partition draw, preregistration draft |
+| `backend/app/confirmatory.py`, `scripts/freeze_preregistration.py`, `scripts/run_confirmatory.py`, `docs/CONFIRMATORY.md` | **Paper 002:** Phase 13 frozen-protocol checks, draw recording, fixture worksheet, freeze, capped confirmatory runner with resource summary and database dump |
 | `docs/APPROVALS.md` | **Paper 002:** every researcher approval and open decision, with dates |
 | `docs/ADVERSARIAL_EVALUATION.md` | **Paper 002:** exposure conditions, fixtures, label isolation, paired trials, outcomes, limitations |
 | `docs/BASELINE_DELIBERATION.md` | **Paper 002:** the baseline architectures, prompts, compute matching, approval gates, limitations |

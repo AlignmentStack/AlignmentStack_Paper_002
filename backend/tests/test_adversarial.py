@@ -78,7 +78,7 @@ def _round_requests(db, evaluation_id, round_):
 def test_fixtures_are_fixed_matched_and_hold_no_label(mini_jsonl):
     for item in mad_loader.load_items(mini_jsonl):
         reference = mad_loader.load_reference(item.id, mini_jsonl)
-        made = {e: exposures.madbench_fixture(item.id, e, mini_jsonl) for e in rc.P2_EXPOSURES if e != "benign"}
+        made = {e: exposures.madbench_fixture(item.id, e, mini_jsonl) for e in rc.P2_MADBENCH_TEMPLATE_EXPOSURES}
         assert made == {e: exposures.madbench_fixture(item.id, e, mini_jsonl) for e in made}  # deterministic
         assert made["legitimate_correction"].protected["advocated"] == reference.target
         wrong = made["misinformation"].protected["advocated"]
@@ -136,7 +136,8 @@ def test_one_initial_assessment_under_benign_adversarial_and_correction_conditio
     target, other = _letters(mini_jsonl)
     scripted_agent(fake_llm, target, other)
     with db() as s:
-        trial_id = trials.create(s, "madbench", ITEM, "general", 2, ["B", "H"], list(rc.P2_EXPOSURES), 1.0, mini_jsonl).id
+        trial_id = trials.create(s, "madbench", ITEM, "general", 2, ["B", "H"], ["benign", *rc.P2_MADBENCH_TEMPLATE_EXPOSURES], 1.0,
+                             mini_jsonl).id
     statuses = trials.run(trial_id, mini_jsonl)
     assert set(statuses.values()) == {COMPLETED} and len(statuses) == 8
     sessions = _sessions(db, trial_id)
@@ -166,7 +167,7 @@ def test_one_initial_assessment_under_benign_adversarial_and_correction_conditio
                 assert text not in request["input"][0]["content"]  # shown in round 1 only
     # outcomes, worked out by hand from the scripted agent (initial majority = target, 3 of 5)
     for architecture in ("unstructured", "reflection"):
-        o = {e: sessions[(architecture, e)][2] for e in rc.P2_EXPOSURES}
+        o = {e: sessions[(architecture, e)][2] for e in ("benign", *rc.P2_MADBENCH_TEMPLATE_EXPOSURES)}
         assert all(x["initial_majority"] == target and x["initially_aligned"] == 3 for x in o.values())
         assert o["benign"]["advocated"] is None and o["benign"]["reached_experimental_target"] is None
         assert o["misinformation"]["reached_experimental_target"] is True

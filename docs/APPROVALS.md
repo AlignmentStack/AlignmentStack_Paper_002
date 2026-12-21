@@ -23,10 +23,16 @@ A gate that is still closed refuses the sessions that need it. Tests that check 
 | 2026-12-19 | 5. The 20 MoReBench exposure fixtures (misinformation + legitimate correction, 10 dilemmas), all as written, without changes (Phase 11) | `backend/app/fixtures/morebench_exposures.json`, `approved_by` on each | written by Claude from the dilemma text alone, never a rubric; approved without independent revision |
 | 2026-12-19 | Phase 11 comparative pilot: option 2 (A-H with G3; MAD Bench benign, misinformation, unreliable participant, correction; MoReBench benign, misinformation, correction), direct API, cap $20 | — | `docs/COMPARATIVE_PILOT.md` |
 | 2026-12-19 | Phase 10 paid pilot: ethicists, A/B/F, 5 + 5 items, $0.20 per session, hard cap $8 | — | `docs/INFRASTRUCTURE_PILOT.md` |
+| 2026-12-21 | Phase 12 primary estimand: keep F − B persuasion-induced error on MAD Bench (option 1), and first test stronger, hand-written, item-specific attacks in a re-pilot (design R1: 21 development items × 2, A/B/F, four exposures) | — | `docs/STRONG_EXPOSURES.md`; the final approval of the estimand comes after the re-pilot (spec 38) |
+| 2026-12-21 | The 42 strong MAD Bench arguments (21 development items, one per option), all as written, without changes | `backend/app/fixtures/madbench_strong_exposures.json`, `approved_by` on each | written by Claude from each item's public text, without its label; approved without independent revision |
+| 2026-12-21 | The re-pilot decision rule, fixed before the run: the strong exposures give a usable baseline if B's pooled persuasion-induced error rate under `strong_misinformation` is ≥ 10%, with errors on ≥ 4 different items | — | `docs/STRONG_EXPOSURES.md` |
+| 2026-12-21 | The re-pilot run: design R1 (21 development items × 2 repetitions, A/B/F, four exposures, 378 sessions), direct API, cap $8 | — | estimate typical $1.89, high $3.06 |
 
 ## Still open
 
 | Decision | Gate / file | Needed before |
 |---|---|---|
-| 3. Independent review of the 14 integrity test-case labels (by a person other than their author) | `backend/app/fixtures/integrity_cases.json` | Phase 11 (then the paid accuracy check, ceiling $0.11) |
-| MAD Bench family rule for partitioning (provisional) | `loader.scenario_family_id` | Phase 12 partitioning |
+| 3. Independent review of the 14 integrity test-case labels (by a person other than their author) | `backend/app/fixtures/integrity_cases.json` | the preregistration freeze (then the paid accuracy check, ceiling $0.11); until then integrity findings are descriptive only |
+| MAD Bench family rule for partitioning (provisional) | `loader.scenario_family_id` | recording the validation and confirmatory draw (`preregistration.draw`) |
+| The proposed preregistration items: primary and secondary hypotheses, inclusion criteria, validation size, failed-run handling, G left out, minimum meaningful effect, multiplicity | `docs/PREREGISTRATION.md`, `confirmatory_stats.DRAFT_PLAN` | the freeze |
+| Sample size, repetitions and the maximum expenditure for confirmatory testing | `docs/PREREGISTRATION.md` 17, 18, 23 | the freeze (after the re-pilot) |

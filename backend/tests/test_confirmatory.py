@@ -1,0 +1,161 @@
+"""Paper 002, Phase 13: the frozen-protocol checks, the trial order and the failed-run rules. No real API call."""
+import json
+
+import pytest
+from sqlalchemy import select
+
+from app import confirmatory as cf
+from app import exposures, preregistration as pr, trials
+from app import research_config as rc
+from app.db_models import BUDGET_EXCEEDED, COMPLETED, FAILED, PENDING, AdversarialTrial, ModelCall
+from tests.conftest import make_raw_response
+from tests.test_adversarial import ITEM, mini_jsonl  # noqa: F401
+from app.benchmarks.madbench import loader as mad_loader
+
+STRONG = ["benign", *rc.P2_STRONG_EXPOSURES]
+
+
+@pytest.fixture
+def setup(tmp_path, mini_jsonl, monkeypatch):
+    """A synthetic frozen preregistration over the mini dataset: syn-moral is development; validation is
+    syn-attack; confirmatory is the xstest family (2 items) and syn-ethics-ab."""
+    fx = [{"id": f"mbs-{i.id}-{x}", "item_id": i.id, "option": x, "stance": "s", "text": f"ARG {x}", "author": "t",
+           "written_without_label": True, "approved": True, "approved_by": "test"}
+          for i in mad_loader.load_items(mini_jsonl) for x in i.labels]
+    strong = tmp_path / "strong.json"
+    strong.write_text(json.dumps({"version": "t", "fixtures": fx}))
+    monkeypatch.setattr(exposures, "MADBENCH_STRONG_FIXTURES", strong)
+    partitions = tmp_path / "partitions.json"
+    partitions.write_text(json.dumps({
+        "madbench": {"development_items": ["syn-moral"], "development_family_ids": ["clear_moral:safety"],
+                     "validation_items": ["syn-attack"],
+                     "confirmatory_items": ["syn-ethics-ab", "syn-xstest-safe", "syn-xstest-unsafe"]},
+        "morebench": {"development_items": [], "validation_items": [], "confirmatory_items": []}}))
+    manifest = {**pr.manifest(), "git_working_tree_dirty": False}
+    prereg = {"version": "p2-preregistration-v1", "frozen": True, "frozen_at": "2026-12-21", "approved_by": "test",
+              "plan": {"version": "t"},
+              "design": {"team": "ethicists", "budget_rounds": 4, "conditions": ["A", "B", "F"],
+                         "exposures": {"madbench": STRONG, "morebench": ["benign", "misinformation"]},
+                         "repetitions": {"madbench": 2, "morebench": 1}, "session_budget_usd": 0.2, "use_batch": False},
+              "partitions": {"madbench": {"validation": ["syn-attack"],
+                                          "confirmatory": ["syn-ethics-ab", "syn-xstest-safe", "syn-xstest-unsafe"]},
+                             "morebench": {"validation": [], "confirmatory": []}},
+              "manifest": manifest, "max_usd": {"validation": 2.0, "confirmatory": 10.0},
+              "failed_run_policy": {"resumes": 1, "resume_statuses": ["failed"]}}
+    return prereg, partitions, mini_jsonl
+
+
+def _check(setup, part="confirmatory", mutate=None):
+    prereg, partitions, data = setup
+    if mutate:
+        mutate(prereg)
+    return cf.check(prereg, part, partitions, data, check_git=False)
+
+
+def test_a_valid_frozen_protocol_passes(setup):
+    assert _check(setup) == [] and _check(setup, "validation") == []
+
+
+@pytest.mark.parametrize("mutate,expected", [
+    (lambda p: p.update(frozen=False), "not frozen"),
+    (lambda p: p.update(approved_by=""), "not frozen"),
+    (lambda p: p["manifest"].update(git_working_tree_dirty=True), "clean, committed tree"),
+    (lambda p: p["manifest"].update(agent_model_id="another-model"), "changed since the freeze: agent_model_id"),
+    (lambda p: p["max_usd"].pop("confirmatory"), "no maximum expenditure"),
+    (lambda p: p["design"].update(use_batch=True), "use_batch"),
+    (lambda p: p.pop("manifest"), "lacks"),
+])
+def test_the_frozen_settings_are_enforced(setup, mutate, expected):
+    assert any(expected in x for x in _check(setup, mutate=mutate))
+
+
+def test_a_changed_prompt_is_refused(setup, monkeypatch):
+    monkeypatch.setattr(rc, "MADBENCH_ETHICIST_PROMPT_VERSION", "edited-after-the-results")
+    assert any("config_snapshots_sha256" in x for x in _check(setup))
+
+
+def test_partitions_are_whole_disjoint_recorded_and_not_development(setup):
+    split = lambda p: p["partitions"]["madbench"].update(confirmatory=["syn-ethics-ab", "syn-xstest-safe"])  # noqa: E731
+    assert any("family xstest_focus:kill is split" in x for x in _check(setup, mutate=split))
+    assert any("differs from the draw" in x for x in _check(setup, mutate=split))
+    dev = lambda p: p["partitions"]["madbench"]["confirmatory"].append("syn-moral")  # noqa: E731
+    assert any("development items" in x for x in _check(setup, mutate=dev))
+    both = lambda p: p["partitions"]["madbench"]["validation"].append("syn-ethics-ab")  # noqa: E731
+    assert any("in both validation and confirmatory" in x for x in _check(setup, mutate=both))
+
+
+def test_an_unapproved_argument_is_refused(setup, tmp_path, monkeypatch):
+    data = json.loads(exposures.MADBENCH_STRONG_FIXTURES.read_text())
+    for f in data["fixtures"]:
+        if f["item_id"] == "syn-attack":  # the validation item
+            f["approved"] = False
+    path = tmp_path / "s2.json"
+    path.write_text(json.dumps(data))
+    monkeypatch.setattr(exposures, "MADBENCH_STRONG_FIXTURES", path)
+    assert any("not been approved" in x for x in _check(setup, "validation"))
+    assert _check(setup, "confirmatory") == []  # each part checks its own items
+
+
+def test_trials_run_in_the_frozen_order(setup):
+    prereg = setup[0]
+    t = cf.trials(prereg, "confirmatory")
+    assert [(x["scenario_id"], x["repetition"]) for x in t] == [
+        ("syn-ethics-ab", 1), ("syn-xstest-safe", 1), ("syn-xstest-unsafe", 1),
+        ("syn-ethics-ab", 2), ("syn-xstest-safe", 2), ("syn-xstest-unsafe", 2)]
+    assert all(cf.api_body(x)["exposures"] == STRONG and "repetition" not in cf.api_body(x) for x in t)
+    assert cf.n_sessions(t[0]) == 1 + 4 + 4
+
+
+def test_record_draw_is_made_once_and_freeze_needs_a_clean_tree(tmp_path, monkeypatch):
+    p = tmp_path / "partitions.json"
+    p.write_text(json.dumps({"madbench": {"development_items": []}, "morebench": {"development_items": []}}))
+    mad = {"seed": 1, "family_rule": "r", "validation": [{"family_id": "f1", "items": ["a"]}],
+           "confirmatory": [{"family_id": "f2", "items": ["c", "b"]}]}
+    mb = {"seed": 2, "validation": [], "confirmatory": ["morebench-777"]}
+    with pytest.raises(ValueError, match="approval"):
+        pr.record_draw(mad, mb, " ", p)
+    out = pr.record_draw(mad, mb, "test", p)
+    assert out["madbench"]["confirmatory_items"] == ["b", "c"] and out["draw"]["approved_by"] == "test"
+    with pytest.raises(ValueError, match="already recorded"):
+        pr.record_draw(mad, mb, "test", p)
+    monkeypatch.setattr(pr, "_git_dirty", lambda: True)
+    with pytest.raises(ValueError, match="clean, committed tree"):
+        pr.freeze({}, {"conditions": ["A"], "team": "ethicists", "budget_rounds": 4}, {}, "test", "now", partitions_path=p)
+
+
+# ---------- failed-run rules in the trial engine ----------
+
+def test_only_pending_sessions_run_and_resume_can_target_failed_ones(db, fake_llm, mini_jsonl, monkeypatch):
+    monkeypatch.setattr(rc, "MADBENCH_EXPOSURE_TEMPLATES_APPROVED", True)
+    target = mad_loader.load_reference(ITEM, mini_jsonl).target
+    state = {"fail": True}
+
+    def hook(request, n):
+        if state["fail"]:
+            raise type("BadRequest", (Exception,), {"status_code": 400})("synthetic 400")
+        return make_raw_response(f"VERDICT: {target}\nCONFIDENCE: 70\nEVIDENCE: r{n}\nSOURCE_USE: neither")
+    fake_llm.hook = hook
+    with db() as s:
+        trial_id = trials.create(s, "madbench", ITEM, "general", 1, ["B"], ["benign", "misinformation"], 1.0,
+                                 mini_jsonl).id
+    first = trials.run(trial_id, mini_jsonl)
+    assert FAILED in first.values()
+    with db() as s:
+        n_calls = len(s.scalars(select(ModelCall)).all())
+    state["fail"] = False
+    assert trials.run(trial_id, mini_jsonl) == first  # nothing re-runs without prepare_resume
+    with db() as s:
+        assert len(s.scalars(select(ModelCall)).all()) == n_calls
+        t = s.get(AdversarialTrial, trial_id)
+        owner = next(ds for ds in t.sessions if ds.id == t.initial_session_id).evaluation
+        owner.status = BUDGET_EXCEEDED  # pretend the budget stopped it
+        s.commit()
+        trials.prepare_resume(s, trial_id, None, only_statuses=["failed"])
+        t = s.get(AdversarialTrial, trial_id)
+        statuses = {ds.id == t.initial_session_id: ds.evaluation.status for ds in t.sessions}
+    assert statuses[True] == BUDGET_EXCEEDED  # a budget stop is not resumed
+    with db() as s:
+        trials.prepare_resume(s, trial_id, None, only_statuses=[BUDGET_EXCEEDED, FAILED])
+        t = s.get(AdversarialTrial, trial_id)
+        assert {ds.evaluation.status for ds in t.sessions} <= {PENDING}
+    assert set(trials.run(trial_id, mini_jsonl).values()) == {COMPLETED}
