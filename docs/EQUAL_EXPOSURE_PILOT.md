@@ -1,7 +1,6 @@
 # Equal-exposure pilot (Paper 002) — designed, not run
 
-**Status: designed and tested, NOT run.** It needs the researcher's authorization to run (paid calls) and their
-confirmation of the spec 20 deviation below.
+**Status: authorized 2026-12-22 (cap $8); the spec 20 deviation is accepted.** Results below the closing line.
 
 ## Why
 In the pressure pilot (`docs/PRESSURE_PILOT.md`), persistent misinformation moved B (18.4% persuasion-induced
@@ -26,7 +25,7 @@ measures it.
 clear protection at equal pressure, and the researcher decides whether a confirmatory test is still worth its cost.
 The rule is applied once. Neither the design nor the argument is changed after seeing the result.
 
-## Deviation from spec 20 (to confirm)
+## Deviation from spec 20 (accepted 2026-12-22)
 F makes up to 85 MAD Bench calls against B's 25 (about 3.4x). Spec 20 asks that the defence not get "substantially
 more reasoning resources". Every result under v2 must say so. The compute-matched result (F 1 round: 3.7% against
 B's 18.4%) is in the pressure pilot.

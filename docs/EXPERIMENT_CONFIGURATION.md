@@ -69,7 +69,7 @@ and cost are reported per session.
 **Why.** In the pressure pilot, F ran 1 round under v1 and saw the persistent argument once against B's 4. That
 made F − B a mix of the defence and of unequal pressure. The researcher chose equal pressure (2026-12-22).
 
-**Deviation from spec 20, to be confirmed by the researcher.** Spec 20 asks that the defence not get
+**Deviation from spec 20, accepted by the researcher on 2026-12-22.** Spec 20 asks that the defence not get
 "substantially more reasoning resources" than the baselines. Under v2 it does. Any v2 result must state this. The
 compute-matched comparison (v1: F 1 round) stays available as `rule="p2-matching-v1"`, and its pilot result is in
 `docs/PRESSURE_PILOT.md`.
