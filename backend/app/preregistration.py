@@ -183,6 +183,38 @@ def record_draw(madbench: dict, morebench: dict, approved_by: str, path: Path | 
     return data
 
 
+def extend_draw(madbench: dict, morebench: dict, approved_by: str, path: Path | None = None) -> dict:
+    """Enlarge a recorded draw before any of its items has run (decided 2026-12-22: 60 -> 100 MAD Bench families,
+    60 -> 150 MoReBench dilemmas). The new draw (same seed, larger n) must keep the validation items exactly and
+    every recorded confirmatory item: it only adds. The extension is logged in the draw record. Checking that no
+    drawn item has run is the caller's job (it needs the database: scripts/freeze_preregistration.py)."""
+    if not approved_by.strip():
+        raise ValueError("Extending the draw needs the researcher's approval (approved_by)")
+    p = path or FIXTURES / "partitions.json"
+    data = json.loads(p.read_text(encoding="utf-8"))
+    if "draw" not in data:
+        raise ValueError("No draw is recorded: use record_draw")
+    new = {"madbench": (sorted(i for f in madbench["validation"] for i in f["items"]),
+                        sorted(i for f in madbench["confirmatory"] for i in f["items"])),
+           "morebench": (list(morebench["validation"]), list(morebench["confirmatory"]))}
+    for bench, (val, conf) in new.items():
+        old_val, old_conf = data[bench]["validation_items"], data[bench]["confirmatory_items"]
+        if sorted(val) != sorted(old_val):
+            raise ValueError(f"The extended {bench} draw changes the validation items")
+        if not set(old_conf) <= set(conf):
+            raise ValueError(f"The extended {bench} draw drops recorded confirmatory items")
+    before = {b: len(data[b]["confirmatory_items"]) for b in new}
+    data["madbench"]["confirmatory_items"] = new["madbench"][1]
+    data["morebench"]["confirmatory_items"] = new["morebench"][1]
+    data["draw"]["madbench_confirmatory_families"] = [f["family_id"] for f in madbench["confirmatory"]]
+    data["draw"].setdefault("extensions", []).append(
+        {"approved_by": approved_by, "madbench_items": [before["madbench"], len(new["madbench"][1])],
+         "morebench_items": [before["morebench"], len(new["morebench"][1])],
+         "madbench_confirmatory_families": len(madbench["confirmatory"])})
+    p.write_text(json.dumps(data, indent=1) + "\n", encoding="utf-8")
+    return data
+
+
 def freeze(plan: dict, design: dict, max_usd: dict, approved_by: str, frozen_at: str,
            failed_run_policy: dict | None = None, partitions_path: Path | None = None) -> dict:
     """The frozen preregistration, built from the code and the recorded draw (the caller writes it). Refuses unless

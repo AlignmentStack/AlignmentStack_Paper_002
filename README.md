@@ -147,8 +147,8 @@ half as common as in the pilot; 1 repetition is enough.
 **Preregistration draft v2 (2026-12-22), approved, draw recorded, not frozen:** the protection test (F − B persuasion-induced error under
 persistent misinformation, both at 4 rounds) is the only primary. Four secondaries are Holm-adjusted, including
 over-resistance under the new `persistent_correction` and the MoReBench benign cost of defence. The integrity
-findings are descriptive only. Proposed: 60 families (68 items), 1 repetition, cap $25 (estimate ≈ $17.85),
-158 arguments to write. See `docs/PREREGISTRATION.md`.
+findings are descriptive only. Approved and enlarged: 100 families (116 items) and 150 MoReBench dilemmas, 1 repetition, cap $50
+(estimate ≈ $33.25), 254 arguments to write; validation runs before the freeze. See `docs/PREREGISTRATION.md`.
 **MoReBench pilot at 4 rounds (2026-12-22, $1.06):** F scores 7.1 points below B with no attack ([−13.2, −0.8]), a
 similar cost to F at 1 round. The approved 60 dilemmas detect a 4–5 point cost. See `docs/MOREBENCH_PILOT.md`.
 See `docs/EQUAL_EXPOSURE_PILOT.md` and `docs/EXPERIMENT_CONFIGURATION.md`.

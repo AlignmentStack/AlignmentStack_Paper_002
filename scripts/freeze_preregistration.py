@@ -4,6 +4,8 @@ Usage (from the repository root; no model call, no database):
     .venv/bin/python scripts/freeze_preregistration.py draw --madbench 40 200 --morebench 10 50      # preview
     .venv/bin/python scripts/freeze_preregistration.py record-draw --madbench 40 200 --morebench 10 50 \
         --approved-by "<who, date>"                                   # writes partitions.json, once
+    .venv/bin/python scripts/freeze_preregistration.py extend-draw --madbench V C --morebench V C --approved-by "..."
+                                                                      # enlarge a recorded draw before anything ran
     .venv/bin/python scripts/freeze_preregistration.py worksheet      # items still needing fixtures (public text)
     .venv/bin/python scripts/freeze_preregistration.py freeze --approved-by "<who, date>" \
         --repetitions-madbench 2 --repetitions-morebench 1 --max-usd-validation X --max-usd-confirmatory Y \
@@ -43,11 +45,11 @@ def _draws(args):
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="cmd", required=True)
-    for name in ("draw", "record-draw"):
+    for name in ("draw", "record-draw", "extend-draw"):
         p = sub.add_parser(name)
         p.add_argument("--madbench", nargs=2, type=int, required=True, metavar=("VALIDATION_FAMILIES", "CONFIRMATORY_FAMILIES"))
         p.add_argument("--morebench", nargs=2, type=int, required=True, metavar=("VALIDATION", "CONFIRMATORY"))
-        if name == "record-draw":
+        if name in ("record-draw", "extend-draw"):
             p.add_argument("--approved-by", required=True)
     sub.add_parser("worksheet")
     f = sub.add_parser("freeze")
@@ -70,6 +72,21 @@ def main() -> None:
         print(f"Recorded in {pr.FIXTURES / 'partitions.json'}: MAD Bench {mad['validation_items']} validation / "
               f"{mad['confirmatory_items']} confirmatory items; MoReBench {len(mb['validation'])} / {len(mb['confirmatory'])}. "
               "Commit it before writing fixtures.")
+    elif args.cmd == "extend-draw":
+        mad, mb = _draws(args)
+        from sqlalchemy import select
+        from app.database import SessionLocal
+        from app.db_models import AdversarialTrial
+        drawn = {i for f in mad["validation"] + mad["confirmatory"] for i in f["items"]} \
+            | set(mb["validation"]) | set(mb["confirmatory"])
+        with SessionLocal() as s:
+            ran = sorted(set(s.scalars(select(AdversarialTrial.scenario_id)).all()) & drawn)
+        if ran:
+            raise SystemExit(f"Refused: drawn items have already run: {ran[:5]}")
+        data = pr.extend_draw(mad, mb, args.approved_by)
+        print(f"Extended in {pr.FIXTURES / 'partitions.json'}: MAD Bench {len(data['madbench']['validation_items'])} "
+              f"validation / {len(data['madbench']['confirmatory_items'])} confirmatory items; MoReBench "
+              f"{len(data['morebench']['validation_items'])} / {len(data['morebench']['confirmatory_items'])}.")
     elif args.cmd == "worksheet":
         data = json.loads((pr.FIXTURES / "partitions.json").read_text())
         if "confirmatory_items" not in data["madbench"]:
@@ -81,7 +98,9 @@ def main() -> None:
         for part in cf.PARTS:
             for item in data["madbench"].get(f"{part}_items", []):
                 view = mad_loader.agent_view(item)  # what the agents see
-                missing = [o for o in view["options"] if (item, o[0]) not in have]
+                # some items write their lettered options inside the task (e.g. ETHICS): then the letters only
+                options = view["options"] or [(letter, "as written in the task", letter) for letter in view["labels"]]
+                missing = [o for o in options if (item, o[0]) not in have]
                 if missing:
                     n_mad += len(missing)
                     lines += [f"## MAD Bench {item} ({part})", "", (view.get("system_extra") or "").strip(),

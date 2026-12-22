@@ -45,7 +45,10 @@ def test_the_real_file_argues_for_every_option_of_every_development_item():
         by_item.setdefault(f["item_id"], []).append(f["option"])
         for word in FORBIDDEN + ("mad bench", "correct answer"):
             assert word not in f["text"].lower(), (f["id"], word)
-    assert sorted(by_item) == sorted(dev)  # development items only: no confirmatory item is touched
+    # development items, and since 2026-12-22 the drawn validation and confirmatory items; never any other item
+    parts = json.loads((REAL.parent / "partitions.json").read_text(encoding="utf-8"))["madbench"]
+    drawn = set(parts.get("validation_items", [])) | set(parts.get("confirmatory_items", []))
+    assert set(dev) <= set(by_item) and set(by_item) <= set(dev) | drawn
     for item_id, letters in by_item.items():
         view = mad_loader.agent_view(item_id) if mad_loader.default_path().exists() else None
         if view is not None:

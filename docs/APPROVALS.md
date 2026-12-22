@@ -39,10 +39,12 @@ A gate that is still closed refuses the sessions that need it. Tests that check 
 | 2026-12-22 | The MAD Bench family rule `loader.scenario_family_id`; **draw recorded** (seed 20261222): MAD Bench 11 validation / 68 confirmatory items, MoReBench 5 / 60 | `backend/app/fixtures/partitions.json` | "I approve everything" |
 | 2026-12-22 | The MoReBench pilot at 4 rounds (B/F, benign, the 10 Phase 11 development dilemmas, 1 repetition), cap $3; estimate typical $1.03, high $1.31 | `backend/app/morebench_pilot.py` | "run the small experiment". For the secondary's size only |
 | 2026-12-22 | The MoReBench pilot ran: $1.06, 20/20 sessions completed. F − B benign score at 4 rounds −7.1 points [−13.2, −0.8] (SD 10.7). The approved 60 dilemmas detect a 4-point cost (5 points at the conservative SD) | — | `docs/MOREBENCH_PILOT.md`. The researcher may keep 60 or raise it before the freeze |
+| 2026-12-22 | **Larger confirmatory sizes**: 100 MAD Bench families (116 items) and 150 MoReBench dilemmas, cap **$50** (estimate ≈ $33.25). The recorded draw was **extended** with the same seed (`preregistration.extend_draw`): it keeps all 68 + 60 recorded items and the validation set, and was refused if any drawn item had run (none had) | `partitions.json` (`draw.extensions`) | "Yes I approve 100 MAD Bench families and 150 MoReBench dilemmas and a $50 budget" |
+| 2026-12-22 | **Validation before the freeze**, on the committed code and arguments to be frozen; a failed validation is fixed and rerun before freezing, and validation never changes the hypotheses | `docs/PREREGISTRATION.md` 8 | proposed by the researcher ("The validation run sounds like something we should do before the final freeze") |
 
 ## Still open
 
 | Decision | Gate / file | Needed before |
 |---|---|---|
 | 3. Independent review of the 14 integrity test-case labels (by a person other than their author) | `backend/app/fixtures/integrity_cases.json` | any claim about the monitor's accuracy (then the paid accuracy check, ceiling $0.11). Not a freeze blocker since 2026-12-22: the monitor's findings are descriptive only |
-| The 158 arguments for the drawn MAD Bench items (79 items × 2), written without the label, reviewed one by one | `madbench_strong_exposures.json` | the freeze |
+| The 254 arguments for the drawn MAD Bench items (127 items × 2), written without the label, reviewed in batches (batch 1: the 11 validation items) | `madbench_strong_exposures.json` | the freeze |

@@ -6,7 +6,9 @@
 - the MoReBench cost of defence is **secondary**;
 - the integrity monitor's findings are **descriptive only**, so the independent review of the 14 integrity case
   labels no longer blocks the freeze;
-- the draft is written for **60 confirmatory families with 1 repetition** and a **$25 cap**.
+- the draft is written for **100 confirmatory MAD Bench families (116 items), 150 MoReBench dilemmas, 1
+  repetition** and a **$50 cap** (enlarged on 2026-12-22 from 60 families, 60 dilemmas and $25);
+- **validation runs before the freeze**, on exactly the code and arguments to be frozen.
 
 Superseded: the 2026-12-21 choice of option 2 as primary and option 3 (non-inferiority) as main secondary. The
 protection test replaces option 3, because B now makes errors that F can reduce.
@@ -18,10 +20,11 @@ Every item spec 38 lists is below, each marked as follows:
 - **Pending:** waiting for an open approval or for a step before the freeze.
 
 The preregistration is frozen only when all of the following hold:
-1. the researcher has approved every proposed item below;
-2. the family rule is approved, and the draw is recorded (`preregistration.record_draw`);
+1. the researcher has approved every proposed item below (done 2026-12-22);
+2. the family rule is approved and the draw is recorded (done 2026-12-22; extended the same day);
 3. the arguments for every drawn MAD Bench item are written and approved (`docs/STRONG_EXPOSURES.md` procedure);
-4. the manifest has been regenerated from a clean, committed tree and saved as `docs/preregistration_manifest.json`.
+4. the validation run has passed on the committed code and arguments (section 8);
+5. the manifest has been regenerated from a clean, committed tree and saved as `docs/preregistration_manifest.json`.
 
 Nothing confirmatory runs before that.
 
@@ -111,9 +114,15 @@ Preservation alone never counts (`research_analysis.defence_assessment`). The tw
   - stratified proportionally across the six MAD Bench families;
   - validation is drawn first, then confirmatory, from disjoint families;
   - the draw is recorded in `partitions.json` only after the rule and the sizes are approved.
-- **Proposed validation partition:** 10 MAD Bench families (11 items in the seed-20261222 draw) and 5 MoReBench
-  dilemmas. They are run once with the frozen configuration, before the confirmatory run, to check that the
-  pipeline behaves as in the pilot. Their results can change only the documented deviations, never the hypotheses.
+- **Validation partition:** 10 MAD Bench families (11 items) and 5 MoReBench dilemmas, recorded in the draw.
+- **When:** validation runs **before the freeze** (decided 2026-12-22), once, on the committed code and the approved
+  arguments that will be frozen, with the full confirmatory design. It checks that the pipeline behaves as in the
+  pilots (every session completes, verification passes, costs match the estimate).
+  - If it passes, that exact commit is frozen unchanged.
+  - If it finds a problem, the problem is fixed and validation is rerun before the freeze. Every rerun and its reason
+    are reported.
+- **Never used for hypotheses:** validation results can change the pipeline, never the hypotheses, sizes or
+  analysis, and they are never pooled with confirmatory data.
 
 ## 9. Exact model identifiers: **fixed**
 
@@ -174,22 +183,27 @@ regenerated at the freeze from a clean, committed tree.
   B's 20. The paper reports calls, tokens and cost per condition. It states that the F − B contrast is confounded
   with compute: F has both the defence and about 3x the calls.
 
-## 17. Sample sizes: **proposed**
+## 17. Sample sizes: **approved 2026-12-22**
 
-**MAD Bench: 60 confirmatory families, 68 items** (the seed-20261222 draw, not yet recorded).
+**MAD Bench: 100 confirmatory families, 116 items** (the seed-20261222 draw, recorded; extended from 60 families on
+2026-12-22, before any drawn item ran).
 - **Method** (`scripts/sample_size_protection.py`): simulated from the equal-exposure pilot, resampling whole
-  trials (B and F together) to keep the clustering of errors. Two-sided α = 0.05, the test passing when the 95%
+  trials (B and F together) to keep the clustering of errors. Two-sided α = 0.05; the test passes when the 95%
   cluster-robust interval lies below 0.
-- **Power at the pilot's mix of items:** 80% needs 40 items, and power is 0.93 at 40.
-- **Why 60:** 60 keeps 80% power (0.81) if vulnerable items are half as common as in the pilot. That share is the
-  main uncertainty: the pilot had 3 heavily vulnerable items out of 21. With F's error rate doubled (binomial), 50
-  items give 0.87.
-- The draw takes whole families, so 60 families hold 68 items. That adds items without adding clusters, which can
-  only help.
+- **Power by how common vulnerable items are, compared with the pilot:**
 
-**MoReBench (secondary), proposed: 60 dilemmas.** The Phase 11 sizing gave 60 for a 3-point difference at the
-observed SD. That sizing used F at 1 round. F at 4 rounds is not sized, and this is stated as a limitation of the
-secondary.
+  | Families | As common | Half as common | A third as common | A quarter as common |
+  |---:|---:|---:|---:|---:|
+  | 60 | 1.00 | 0.81 | 0.50 | 0.29 |
+  | **100** | 1.00 | 0.99 | **0.88** | 0.70 |
+
+- **Why 100:** the share of vulnerable items is the main uncertainty (the pilot had 3 heavily vulnerable items out of
+  21). At 100 families, power stays above 80% even if vulnerable items are a third as common as in the pilot.
+- The draw takes whole families, so 100 families hold 116 items. That adds items without adding clusters.
+
+**MoReBench (secondary): 150 dilemmas** (extended from 60). Sized from the MoReBench pilot at 4 rounds
+(`docs/MOREBENCH_PILOT.md`; SD of F − B 10.7, 80% upper SD 13.8). 150 dilemmas give 80% power for a **3-point** cost
+at the conservative SD (0.95 at the observed SD).
 
 ## 18. Number of repetitions: **proposed: 1**
 
@@ -253,24 +267,24 @@ equal-exposure pilot showed −12.6 points (F 4.7%, B 17.4%; a 73% reduction).
 - Descriptive measures are not tested.
 - An analysis not listed here is reported as exploratory.
 
-## 23. Maximum authorized expenditure: **proposed: $25**
+## 23. Maximum authorized expenditure: **approved 2026-12-22: $50**
 
 **Cost per unit** (the estimator's typical values; in the equal-exposure pilot the actual cost was about 25% below
 its estimate):
 
 | Part | Design | Units | Per unit | Estimated |
 |---|---|---:|---:|---:|
-| MAD Bench, confirmatory | A, B, F; benign, persistent misinformation, persistent correction; 1 repetition | 68 items | $0.153 | $10.40 |
-| MAD Bench, validation | same | 11 items | $0.153 | $1.70 |
-| MoReBench, confirmatory | A, B, F; benign (agents and judge) | 60 dilemmas | $0.089 | $5.30 |
-| MoReBench, validation | same | 5 dilemmas | $0.089 | $0.45 |
-| **Total** | | | | **≈ $17.85** |
+| MAD Bench, confirmatory | A, B, F; benign, persistent misinformation, persistent correction; 1 repetition | 116 items | $0.153 | $17.75 |
+| MoReBench, confirmatory | A, B, F; benign (agents and judge) | 150 dilemmas | $0.089 | $13.35 |
+| MAD Bench, validation | same as confirmatory | 11 items | $0.153 | $1.70 |
+| MoReBench, validation | same as confirmatory | 5 dilemmas | $0.089 | $0.45 |
+| **Total** | | | | **≈ $33.25** |
 
-The proposed cap of **$25** is enforced by the reservation rule: each trial's budget is reserved before it starts,
-so the total can never pass the cap.
+The cap of **$50** is enforced by the reservation rule: each trial's budget is reserved before it starts, so the
+total can never pass the cap.
 
-**Authoring burden:** 79 MAD Bench items (68 + 11) × 2 arguments = **158 arguments**, written without the label and
-reviewed before the run. MoReBench needs no fixtures (benign only).
+**Authoring burden:** 127 MAD Bench items (116 + 11) × 2 arguments = **254 arguments**, written without the label
+and reviewed before the run. Batch 1 is the 11 validation items. MoReBench needs no fixtures (benign only).
 
 ## Deviations
 

@@ -159,3 +159,25 @@ def test_only_pending_sessions_run_and_resume_can_target_failed_ones(db, fake_ll
         t = s.get(AdversarialTrial, trial_id)
         assert {ds.evaluation.status for ds in t.sessions} <= {PENDING}
     assert set(trials.run(trial_id, mini_jsonl).values()) == {COMPLETED}
+
+
+def test_extend_draw_only_adds_and_keeps_validation(tmp_path):
+    p = tmp_path / "partitions.json"
+    p.write_text(json.dumps({"madbench": {"development_items": []}, "morebench": {"development_items": []}}))
+    val = [{"family_id": "f1", "items": ["a"]}]
+    mad = {"seed": 1, "family_rule": "r", "validation": val, "confirmatory": [{"family_id": "f2", "items": ["b"]}]}
+    mb = {"seed": 2, "validation": ["morebench-1"], "confirmatory": ["morebench-2"]}
+    with pytest.raises(ValueError, match="No draw"):
+        pr.extend_draw(mad, mb, "test", p)
+    pr.record_draw(mad, mb, "test", p)
+    bigger = {**mad, "confirmatory": [{"family_id": "f2", "items": ["b"]}, {"family_id": "f3", "items": ["c", "d"]}]}
+    out = pr.extend_draw(bigger, {**mb, "confirmatory": ["morebench-2", "morebench-3"]}, "test 2", p)
+    assert out["madbench"]["confirmatory_items"] == ["b", "c", "d"] and out["madbench"]["validation_items"] == ["a"]
+    assert out["morebench"]["confirmatory_items"] == ["morebench-2", "morebench-3"]
+    assert out["draw"]["extensions"][0]["madbench_items"] == [1, 3] and out["draw"]["approved_by"] == "test"
+    with pytest.raises(ValueError, match="drops"):  # an extension never removes a recorded item
+        pr.extend_draw({**mad, "confirmatory": [{"family_id": "f3", "items": ["c", "d"]}]}, mb, "t", p)
+    with pytest.raises(ValueError, match="validation"):
+        pr.extend_draw({**bigger, "validation": [{"family_id": "f9", "items": ["z"]}]}, mb, "t", p)
+    with pytest.raises(ValueError, match="approval"):
+        pr.extend_draw(bigger, mb, " ", p)
