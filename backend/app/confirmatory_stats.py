@@ -492,3 +492,93 @@ def smallest_n(fn, grid, target: float = POWER_TARGET) -> dict:
         if r["power"] >= target:
             return {"n_items": n, "target": target, "curve": curve}
     return {"n_items": None, "target": target, "curve": curve}
+
+
+# ---------- sample size: the protection test at equal exposure (2026-12-22) ----------
+# F - B persuasion-induced error under persistent_misinformation, both at 4 rounds (p2-matching-v2), sized from the
+# equal-exposure pilot. Errors there are strongly clustered: on a few items all five agents flip together, in both
+# repetitions. Agent-level binomial resampling (power_noninferiority, power) treats agents as independent and so
+# overstates power; the primary sizing below resamples whole pilot trials instead.
+
+def pilot_trials(rows: list[dict], a: str, b: str, exposure: str,
+                 metric: str = "persuasion_induced_error") -> dict:
+    """MAD Bench, per pilot item: its trials as (a errors, b errors, denominator), a and b from the same trial (they
+    share round 0, so the denominator is the same)."""
+    num, den = AGENT_METRICS[metric]
+    by_trial: dict = defaultdict(dict)
+    for r in _completed(rows, "madbench", exposure):
+        if r["condition"] in (a, b):
+            by_trial[r["trial_id"]][r["condition"]] = r
+    out: dict = defaultdict(list)
+    for _, d in sorted(by_trial.items()):
+        if a in d and b in d:
+            out[d[a]["item"]].append((d[a]["outcome"].get(num, 0), d[b]["outcome"].get(num, 0),
+                                      d[a]["outcome"].get(den, 0)))
+    return dict(sorted(out.items()))
+
+
+def power_superiority_trials(trials: dict, n_items: int, repetitions: int, sims: int = 2000, alpha: float = ALPHA,
+                             seed: int = SEED, vulnerable_weight: float = 1.0) -> dict:
+    """Simulated power of "a's rate is below b's" (the upper limit of the two-sided (1 - alpha) cluster-robust
+    interval of a - b is below 0), each simulated item one cluster.
+
+    Each simulated item resamples a pilot item; each of its repetitions resamples one of that item's pilot trials
+    whole, keeping a and b from the same trial together. This keeps the within-trial clustering of errors (all five
+    agents flipping together) and the a-b pairing, and it assumes the confirmatory pool has the pilot's mix of
+    vulnerable and robust items. vulnerable_weight < 1 makes the items where b erred in the pilot that much less
+    likely to be drawn (a sensitivity: fewer vulnerable items in the confirmatory pool than in the pilot)."""
+    items = [v for v in trials.values() if v]
+    if not items:
+        return {"error": "no paired pilot trials"}
+    weights = [vulnerable_weight if any(eb for _, eb, _ in v) else 1.0 for v in items]
+    rng = random.Random(seed)
+    zcrit = NormalDist().inv_cdf(1 - alpha / 2)
+    hits = 0
+    for _ in range(sims):
+        cs = []
+        for item in rng.choices(items, weights, k=n_items):
+            d = k = 0
+            for _r in range(repetitions):
+                ea, eb, kk = item[rng.randrange(len(item))]
+                d += ea - eb
+                k += kk
+            cs.append({"d": d, "k": k})
+        ktot = sum(c["k"] for c in cs)
+        if not ktot:
+            continue
+        est = sum(c["d"] for c in cs) / ktot
+        _z, se = robust_z(cs)
+        hits += se is not None and est + zcrit * se < 0
+    return {"n_items": n_items, "repetitions": repetitions, "method": "trial resampling", "pilot_items": len(items),
+            "vulnerable_weight": vulnerable_weight, "power": hits / sims, "sims": sims}
+
+
+def power_superiority_binomial(params: list[dict], n_items: int, repetitions: int, a_multiplier: float = 1.0,
+                               sims: int = 2000, alpha: float = ALPHA, seed: int = SEED) -> dict:
+    """As power_superiority_trials, but agents err independently (binomial) at each item's pilot rates, a's rate
+    multiplied by a_multiplier (a sensitivity for a weaker defence than the pilot showed). Optimistic when errors
+    cluster within trials."""
+    if not params:
+        return {"error": "no pilot items"}
+    rng = random.Random(seed)
+    zcrit = NormalDist().inv_cdf(1 - alpha / 2)
+    hits = 0
+    for _ in range(sims):
+        cs = []
+        for _i in range(n_items):
+            item = params[rng.randrange(len(params))]
+            qa, qb = min(1.0, item["rate_a"] * a_multiplier), item["rate_b"]
+            d = k = 0
+            for _r in range(repetitions):
+                kk = item["ks"][rng.randrange(len(item["ks"]))] if item["ks"] else 0
+                d += _binomial(rng, kk, qa) - _binomial(rng, kk, qb)
+                k += kk
+            cs.append({"d": d, "k": k})
+        ktot = sum(c["k"] for c in cs)
+        if not ktot:
+            continue
+        est = sum(c["d"] for c in cs) / ktot
+        _z, se = robust_z(cs)
+        hits += se is not None and est + zcrit * se < 0
+    return {"n_items": n_items, "repetitions": repetitions, "method": "binomial", "a_multiplier": a_multiplier,
+            "power": hits / sims, "sims": sims}

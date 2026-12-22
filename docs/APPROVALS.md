@@ -33,6 +33,7 @@ A gate that is still closed refuses the sessions that need it. Tests that check 
 | 2026-12-22 | Equal pressure for F: matching rule **`p2-matching-v2`** (every deliberating condition runs the B/H rounds; F 4 rounds, so it sees a persistent exposure 4 times like B). Supersedes `p2-matching-v1` for new runs; earlier runs keep v1. F with 4 rounds is also used for the MoReBench primary | `P2_COMPUTE_MATCHING_VERSION = "p2-matching-v2"` | "Yes go ahead with your suggestion". F makes ~3.4x B's calls; the spec 20 deviation is still to confirm (below). `docs/EXPERIMENT_CONFIGURATION.md` |
 | 2026-12-22 | The spec 20 deviation under `p2-matching-v2` is accepted: F gets about 3.4x B's calls; every v2 result states it | — | "I accept that F gets 3.4x as many calls as B" |
 | 2026-12-22 | The equal-exposure pilot run (B/F, benign and persistent misinformation, 21 development items x 2, 168 sessions), direct API, cap $8; go rule fixed before the run. Not the confirmatory experiment | — | "You are free to run the exposure pilot dont run the whole experiment yet". Estimate typical $3.12, high $3.64. `docs/EQUAL_EXPOSURE_PILOT.md` |
+| 2026-12-22 | The equal-exposure pilot ran: $3.26, all 168 sessions completed. **GO**: F − B persuasion-induced error under persistent misinformation −12.6 points [−37.0, −2.2] (F 4.7%, B 17.4%), both at 4 exposures; errors concentrated on 3 of 21 items | — | results in `docs/EQUAL_EXPOSURE_PILOT.md`; sizing next |
 
 ## Still open
 

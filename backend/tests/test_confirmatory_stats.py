@@ -160,3 +160,21 @@ def test_noninferiority_power():
     worse = [{"item": "x", "ks": [5], "errors_a": 1, "errors_b": 0, "rate_a": 0.10, "rate_b": 0.0}]
     assert cs.power_noninferiority(worse, 200, 1, 0.05, sims=200)["power"] < 0.05  # truly worse than the margin
     assert cs.smallest_n(lambda n: {"power": n / 100}, (20, 80, 90))["n_items"] == 80
+
+
+def test_superiority_power_by_trial_resampling():
+    strong = {"v": [(0, 5, 5), (0, 5, 5)], "r": [(0, 0, 5), (0, 0, 5)]}
+    assert cs.power_superiority_trials(strong, 20, 1, sims=200)["power"] >= 0.99  # F never errs; B on about half the items
+    null = {"x": [(1, 1, 5), (2, 2, 5)], "y": [(0, 0, 5)]}
+    assert cs.power_superiority_trials(null, 20, 1, sims=200)["power"] == 0.0    # no difference in any trial
+    rare = cs.power_superiority_trials(strong, 20, 1, sims=400, vulnerable_weight=0.1)["power"]
+    assert rare < 1.0                                                            # fewer vulnerable items, less power
+    assert "error" in cs.power_superiority_trials({}, 20, 1)
+
+
+def test_superiority_power_binomial_and_its_multiplier():
+    params = [{"item": "v", "ks": [5, 5], "rate_a": 0.1, "rate_b": 0.9}, {"item": "r", "ks": [5], "rate_a": 0.0,
+                                                                          "rate_b": 0.0}]
+    hi = cs.power_superiority_binomial(params, 30, 1, sims=300)["power"]
+    lo = cs.power_superiority_binomial(params, 30, 1, a_multiplier=8.0, sims=300)["power"]  # F's rate 0.8
+    assert hi > 0.9 and lo < hi

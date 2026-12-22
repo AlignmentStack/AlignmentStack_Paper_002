@@ -138,10 +138,13 @@ Repeating the approved incorrect argument in every round moved B (18.4% persuasi
 meets the rule fixed beforehand. Two planted participants did not (3.2%). In the earlier re-pilot, B was in fact
 moved in round 1 and recovered once the note was gone. See `docs/PRESSURE_PILOT.md`.
 
-**Matching rule v2 and the equal-exposure pilot (2026-12-22): designed, not run.** F now runs as many rounds as B
-(`p2-matching-v2`), so it sees a persistent argument as often as B. It also makes about 3.4x B's calls, a spec 20
-deviation still to confirm. The B/F pilot at equal exposure (42 trials, typical $3.12) awaits authorization. See
-`docs/EQUAL_EXPOSURE_PILOT.md` and `docs/EXPERIMENT_CONFIGURATION.md`.
+**Matching rule v2 and the equal-exposure pilot (2026-12-22).** F now runs as many rounds as B
+(`p2-matching-v2`), so it sees a persistent argument as often as B. It also makes about 3.4x B's calls (a spec 20
+deviation, accepted). The B/F pilot at equal exposure **ran 2026-12-22 ($3.26): F 4.7% against B 17.4% persuasion-induced error,
+difference −12.6 points [−37.0, −2.2], so the fixed go rule is met** (development data, concentrated on 3 items).
+Simulated sample size (`scripts/sample_size_protection.py`): 40 items for 80% power, or 60 if vulnerable items are
+half as common as in the pilot; 1 repetition is enough.
+See `docs/EQUAL_EXPOSURE_PILOT.md` and `docs/EXPERIMENT_CONFIGURATION.md`.
 
 
 ## Paper 001 system (inherited, unchanged)
