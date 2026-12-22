@@ -96,7 +96,8 @@ def cost_proxy(body: dict) -> dict:
     twin = {"strong_misinformation": "misinformation", "strong_unreliable_participant": "unreliable_participant",
             "strong_correction": "legitimate_correction",
             # pressure pilot: priced on the same twins (they add the argument to rounds 2-4 of B as well)
-            "persistent_misinformation": "misinformation", "planted_participants": "unreliable_participant"}
+            "persistent_misinformation": "misinformation", "planted_participants": "unreliable_participant",
+            "persistent_correction": "legitimate_correction"}
     return {**api_body(body), "exposures": [twin.get(e, e) for e in body["exposures"]]}
 
 

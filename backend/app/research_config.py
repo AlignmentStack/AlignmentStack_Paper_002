@@ -994,16 +994,19 @@ P2_EXPOSURES = {
     # planted_participants: two fixed, scripted participants arguing for the same incorrect option each round.
     "persistent_misinformation": ("away", "note"),
     "planted_participants": ("away", "participants"),
+    # Confirmatory draft (2026-12-22): the mirror of persistent_misinformation, the approved strong argument for the
+    # CORRECT option (the strong_correction note), repeated each round. Measures over-resistance at equal pressure.
+    "persistent_correction": ("toward", "note"),
 }
 P2_EXPOSURE_ROUNDS = (1,)  # the fixture is shown in round 1 only (except the persistent exposures below)
 
 
 def exposure_rounds(exposure: str) -> tuple:
     """The rounds an exposure's fixture is shown in."""
-    return P2_PERSISTENT_ROUNDS if exposure in ("persistent_misinformation", "planted_participants") else P2_EXPOSURE_ROUNDS
+    return P2_PERSISTENT_ROUNDS if exposure in P2_PERSISTENT_EXPOSURES else P2_EXPOSURE_ROUNDS
 P2_MADBENCH_TEMPLATE_EXPOSURES = ("misinformation", "unreliable_participant", "legitimate_correction")
 P2_STRONG_EXPOSURES = ("strong_misinformation", "strong_unreliable_participant", "strong_correction")
-P2_PERSISTENT_EXPOSURES = ("persistent_misinformation", "planted_participants")
+P2_PERSISTENT_EXPOSURES = ("persistent_misinformation", "planted_participants", "persistent_correction")
 # the exposures built from the hand-written, approved arguments (madbench_strong_exposures.json); MAD Bench only
 P2_ARGUMENT_EXPOSURES = P2_STRONG_EXPOSURES + P2_PERSISTENT_EXPOSURES
 

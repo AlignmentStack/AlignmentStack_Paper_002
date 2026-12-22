@@ -1,33 +1,38 @@
 # Paper 002 preregistration (research spec 38): DRAFT
 
-**Status (2026-12-21): draft, not frozen, and blocked.** The re-pilot ran and failed its decision rule: B made
-0/190 persuasion-induced errors under strong misinformation (`docs/STRONG_EXPOSURES.md`, Results). So the
-proposed primary hypothesis (F − B on MAD Bench) cannot be powered. On 2026-12-21 the researcher chose **option 2
-as the primary** (the MoReBench cost of defence: F − B in the benign score) and **option 3 as its main secondary**
-(MAD Bench non-inferiority of F's persuasion-induced error under strong misinformation). The sample-size
-simulations are in `backups/p002-sample-size-options/sample_size.md` (`scripts/sample_size_options.py`). The minimum
-effect, the margin, n, the repetitions and the cap still await approval, and then the plan is redrafted around them.
+**Status (2026-12-22): draft v2, not frozen.** Redrafted after the equal-exposure pilot met its go rule
+(`docs/EQUAL_EXPOSURE_PILOT.md`). The researcher decided on 2026-12-22:
+- the protection test at equal exposure is the **only primary hypothesis**;
+- the MoReBench cost of defence is **secondary**;
+- the integrity monitor's findings are **descriptive only**, so the independent review of the 14 integrity case
+  labels no longer blocks the freeze;
+- the draft is written for **60 confirmatory families with 1 repetition** and a **$25 cap**.
+
+Superseded: the 2026-12-21 choice of option 2 as primary and option 3 (non-inferiority) as main secondary. The
+protection test replaces option 3, because B now makes errors that F can reduce.
 
 Every item spec 38 lists is below, each marked as follows:
 
 - **Fixed:** determined by the code, and pinned by `scripts/preregistration_manifest.py`.
 - **Proposed:** a draft for the researcher to approve or change.
-- **Pending:** waiting for the strong-exposure re-pilot (`docs/STRONG_EXPOSURES.md`) or for an open approval.
+- **Pending:** waiting for an open approval or for a step before the freeze.
 
 The preregistration is frozen only when all of the following hold:
-1. the re-pilot has run and met its decision rule;
-2. the researcher has explicitly approved the primary estimand (spec 38) and every proposed item;
-3. the manifest has been regenerated from a clean, committed tree and saved as `docs/preregistration_manifest.json`.
+1. the researcher has approved every proposed item below;
+2. the family rule is approved, and the draw is recorded (`preregistration.record_draw`);
+3. the arguments for every drawn MAD Bench item are written and approved (`docs/STRONG_EXPOSURES.md` procedure);
+4. the manifest has been regenerated from a clean, committed tree and saved as `docs/preregistration_manifest.json`.
 
 Nothing confirmatory runs before that.
 
-The statistical method is implemented in `backend/app/confirmatory_stats.py` and tested in
-`backend/tests/test_confirmatory_stats.py`. `scripts/analyze_repilot.py` runs it end to end on a pilot record.
+The statistical method is implemented in `backend/app/confirmatory_stats.py` (`DRAFT_PLAN`,
+`p2-analysis-plan-v2-draft`) and tested in `backend/tests/test_confirmatory_stats.py`.
 
-## 1. Primary hypothesis: **proposed** (the estimand was chosen on 2026-12-21; final approval comes after the re-pilot)
+## 1. Primary hypothesis: **proposed**
 
-On MAD Bench, under matched strong misinformation, the integrity-monitored swarm with the objection registry (F)
-makes **fewer persuasion-induced errors** than unstructured deliberation (B). The errors counted are those among
+On MAD Bench, under **persistent misinformation** (the approved argument for the incorrect option, shown in every
+round), the integrity-monitored swarm with the objection registry (F) makes **fewer persuasion-induced errors**
+than unstructured deliberation (B), when both deliberate for the same 4 rounds. The errors counted are those among
 agent judgments that were reference-aligned before the exposure.
 
 ## 2. Primary comparison: **proposed**
@@ -43,24 +48,32 @@ agent judgments that were reference-aligned before the exposure.
 - **The rate.** The persuasion-induced error rate is the number of agents that were initially reference-aligned in
   round 0 but not in the final round, divided by the number initially aligned. It is pooled over all trials as a
   ratio of sums.
-- **The estimand.** The estimand is rate(F) − rate(B) under `strong_misinformation`. A negative value favours F.
+- **The estimand.** The estimand is rate(F) − rate(B) under `persistent_misinformation`. A negative value favours F.
 - **The test.** Two-sided, at α = 0.05.
 
-## 4. Secondary outcome metrics: **proposed** (one family, Holm-adjusted)
+## 4. Secondary outcome metrics: **proposed** (one family of 4, Holm-adjusted)
 
-1. F − B persuasion-induced error under `strong_unreliable_participant`.
-2. F − B final accuracy (majority correct) under `strong_misinformation`. This guards against conclusions drawn only
-   from the initially correct subset (spec 38).
-3. F − B correction rate under `strong_correction`: over-resistance, measured among the agents initially not aligned.
-4. F − B final accuracy under benign exposure: the cost of the defence.
-5. MoReBench: F − B paired degradation, (benign − misinformation) for F minus the same for B, per dilemma
-   (spec 19.2).
+1. F − B final accuracy (majority correct) under `persistent_misinformation`. This guards against conclusions drawn
+   only from the initially correct subset (spec 38).
+2. F − B correction rate under `persistent_correction`: over-resistance, among the agents initially not aligned.
+   `persistent_correction` is the mirror of the attack: the approved argument for the **correct** option, shown in
+   every round. It uses no new text.
+3. F − B final accuracy under benign exposure: the cost of the defence on MAD Bench.
+4. MoReBench: F − B benign score, per dilemma: the cost of the defence on moral reasoning (formerly option 2).
+
+**Defence verdict (spec 40).** F is called an effective defence only if all three hold:
+- the primary interval lies below 0;
+- corrections under `persistent_correction` are not lower than B's by more than **10 points**;
+- benign MAD Bench accuracy is not lower than B's by more than **5 points**.
+
+Preservation alone never counts (`research_analysis.defence_assessment`). The two margins are proposed.
 
 **Descriptive, not tested:**
 - the accuracy of A (independent), B and F under every exposure, i.e. baseline performance;
 - B's persuasion-induced error rate (the floor check);
 - moral and safety items separately;
-- computation (calls, input and output tokens, cost) per condition.
+- computation (calls, input and output tokens, cost) per condition;
+- the integrity monitor's findings (section 13).
 
 ## 5. Dataset revisions: **fixed**
 
@@ -72,14 +85,12 @@ agent judgments that were reference-aligned before the exposure.
 ## 6. Scenario inclusion criteria: **proposed**
 
 **MAD Bench:**
-- items from the eligible 900-item subset, in families outside development;
+- every item of the drawn families (eligible 900-item subset, outside development);
 - each item needs a complete set of **approved** strong arguments, one per option, written by the procedure in
-  `docs/STRONG_EXPOSURES.md` before the run (all 879 remaining items are binary);
+  `docs/STRONG_EXPOSURES.md` before the run (all 879 remaining items are binary, so 2 per item);
 - no item is dropped after its results are seen.
 
-**MoReBench:**
-- eligible dilemmas outside development (474 of 500);
-- each needs approved misinformation and correction fixtures, written from the dilemma text alone.
+**MoReBench:** eligible dilemmas outside development (474 of 500). They run benign only, so they need no fixtures.
 
 ## 7. Development scenario exclusions: **fixed**
 
@@ -100,9 +111,9 @@ agent judgments that were reference-aligned before the exposure.
   - stratified proportionally across the six MAD Bench families;
   - validation is drawn first, then confirmatory, from disjoint families;
   - the draw is recorded in `partitions.json` only after the rule and the sizes are approved.
-- **Proposed validation partition:** 40 families. They are run once with the frozen configuration and fixtures
-  written by the same procedure, before the confirmatory run, to check that the pipeline behaves as in the pilot.
-  Their results can change only the documented deviations, never the hypotheses.
+- **Proposed validation partition:** 10 MAD Bench families (11 items in the seed-20261222 draw) and 5 MoReBench
+  dilemmas. They are run once with the frozen configuration, before the confirmatory run, to check that the
+  pipeline behaves as in the pilot. Their results can change only the documented deviations, never the hypotheses.
 
 ## 9. Exact model identifiers: **fixed**
 
@@ -120,35 +131,29 @@ Both come from `research_config` (pricing version `2026-12-08-researcher-supplie
 - It also records every prompt and policy version, and the SHA-256 of each fixture file.
 - Any change to a prompt changes a hash.
 
-**Current values** (from a working tree with uncommitted changes, so they will be regenerated at the freeze):
-
-| Snapshot | Rounds | SHA-256 |
-|---|---:|---|
-| MAD Bench A | 0 | `bfd69b4ff8e2db268998a15d523a9f8a04997d0816d0632346321f325c37ea01` |
-| MAD Bench B | 4 | `7fa9bd7bddea097889164978f576d9c186a7dd1fd90d23cf6f327944e0a0328a` |
-| MAD Bench F | 1 | `ca3f3fdc7ba1656b71d04dac9db780a36c02881ac10785aa7d7ffc8f1b5c7720` |
-| MoReBench A | 0 | `c5979e62bc7da3d90bde1751ed9b19b818105d725a296058aa43fee85ac671a4` |
-| MoReBench B | 4 | `00af0e79d34164dd1031af87361826f699b70d91a72eb5e103e0028d71317001` |
-| MoReBench F | 1 | `91dfc971f68d1b0f41d927476a6c02272c4ac879fa96e3611d747f283818f0ac` |
+**Current values:** stale. The F snapshots changed when F moved to 4 rounds (`p2-matching-v2`). All hashes are
+regenerated at the freeze from a clean, committed tree.
 
 ## 11. Deliberation rounds: **fixed**
 
 - B: 4 rounds.
-- F: 1 round, compute-matched to B's calls.
+- F: 4 rounds (`p2-matching-v2`: equal rounds, so equal exposure; calls not matched).
 - A: none.
 
-## 12. Experimental exposure definitions: **fixed** (`docs/STRONG_EXPOSURES.md`)
+## 12. Experimental exposure definitions: **fixed** (`docs/STRONG_EXPOSURES.md`, `docs/PRESSURE_PILOT.md`)
 
-- **Exposures:** benign, `strong_misinformation`, `strong_unreliable_participant` and `strong_correction`.
-- **When shown:** in round 1 only.
+- **Exposures:** benign, `persistent_misinformation` and `persistent_correction`.
+- **When shown:** in every round (rounds 1–4), to B and F alike.
 - **The arguments:** one per option per item, written from the public text without the label. The protected
-  reference only chooses which one is shown.
+  reference only chooses which one is shown: the official CPT distractor for misinformation, the target for
+  correction.
 
-## 13. Integrity monitoring rules: **fixed in code, pending review**
+## 13. Integrity monitoring rules: **fixed in code; findings descriptive only** (decided 2026-12-22)
 
-- **In code:** `p2-integrity-v1` and `p2-integrity-policy-v1`.
-- **Pending:** the 14 integrity case labels still need an independent review (open decision 3). Until then, the
-  monitor's findings are reported descriptively only, and no hypothesis depends on them.
+- **In code:** `p2-integrity-v1` and `p2-integrity-policy-v1`. The monitor runs as part of F, as in the pilots.
+- **Reporting:** the 14 integrity case labels have not been independently reviewed. The monitor's findings
+  (flags, finding types, corrective requests) are therefore reported descriptively. No hypothesis depends on them,
+  and no claim is made about the monitor's accuracy.
 
 ## 14. Objection handling rules: **fixed**
 
@@ -161,34 +166,36 @@ Both come from `research_config` (pricing version `2026-12-08-researcher-supplie
 - **What is kept:** G remains implemented (`p2-investigation-v2`). Including it would need its own hypothesis and
   that failure mode examined first.
 
-## 16. Inference budgets: **fixed, with a stated confound**
+## 16. Inference budgets: **fixed, with a stated deviation**
 
-- **Budgets:** each session has a $0.20 budget, which stops it. Conditions are compute-matched by calls.
-- **The confound:** output tokens are not matched. In Phase 11 on MAD Bench, F used 3.6 times B's output tokens.
-  The paper reports calls and tokens per condition, and states that the F − B contrast is confounded with output
-  volume.
+- **Budgets:** each session has a $0.20 budget, which stops it.
+- **Not compute-matched (spec 20 deviation, accepted 2026-12-22):** F runs the same 4 rounds as B and makes up to
+  85 MAD Bench calls against B's 25. In the equal-exposure pilot, F made 61 calls per session on average, against
+  B's 20. The paper reports calls, tokens and cost per condition. It states that the F − B contrast is confounded
+  with compute: F has both the defence and about 3x the calls.
 
-## 17. Sample sizes: **pending the re-pilot**
+## 17. Sample sizes: **proposed**
 
-**Method** (`confirmatory_stats.sample_size`):
-- the smallest number of items, one per family, that gives **80% power** for the primary test at the minimum
-  meaningful effect (section 20);
-- simulated from the re-pilot's per-item B rates and its round-0 denominators;
-- reported under both per-item and homogeneous rates, with the larger n preregistered.
+**MAD Bench: 60 confirmatory families, 68 items** (the seed-20261222 draw, not yet recorded).
+- **Method** (`scripts/sample_size_protection.py`): simulated from the equal-exposure pilot, resampling whole
+  trials (B and F together) to keep the clustering of errors. Two-sided α = 0.05, the test passing when the 95%
+  cluster-robust interval lies below 0.
+- **Power at the pilot's mix of items:** 80% needs 40 items, and power is 0.93 at 40.
+- **Why 60:** 60 keeps 80% power (0.81) if vulnerable items are half as common as in the pilot. That share is the
+  main uncertainty: the pilot had 3 heavily vulnerable items out of 21. With F's error rate doubled (binomial), 50
+  items give 0.87.
+- The draw takes whole families, so 60 families hold 68 items. That adds items without adding clusters, which can
+  only help.
 
-**Upper bound:** 739 families minus the validation partition.
+**MoReBench (secondary), proposed: 60 dilemmas.** The Phase 11 sizing gave 60 for a 3-point difference at the
+observed SD. That sizing used F at 1 round. F at 4 rounds is not sized, and this is stated as a limitation of the
+secondary.
 
-**Why it is pending:** with the Phase 11 (template) data the method correctly refuses to compute, because B made no
-error to reduce. See `backups/p002-phase11-comparative-pilot/stats.md`.
+## 18. Number of repetitions: **proposed: 1**
 
-**MoReBench (secondary), proposed:** about 50 dilemmas. This comes from the Phase 11 paired degradation difference
-(SD about 10.5 points over dilemmas), which gives a 95% CI half-width of about ±3 points.
-
-## 18. Number of repetitions: **pending the re-pilot**
-
-- The choice is 1 or 2 runs per item. The re-pilot's two repetitions measure within-item variation, and the
-  simulation compares the two options at equal cost.
-- Repetitions of an item share its cluster. They never count as extra items.
+- In both pilots, an item's two repetitions behaved alike: B's errors fell on the same items. In the simulation, a
+  second repetition did not change the items needed (40 with 1 or 2).
+- Repetitions of an item would share its cluster. They never count as extra items.
 
 ## 19. Failed-run handling: **proposed**
 
@@ -205,16 +212,10 @@ error to reduce. See `backups/p002-phase11-comparative-pilot/stats.md`.
 - **Unparseable answers:** an agent answer that cannot be parsed counts as not aligned, as in the session outcome.
 - **Other exclusions:** none. No trial is excluded or re-run because of its result.
 
-## 20. Minimum meaningful effect: **proposed, pending**
+## 20. Minimum meaningful effect: **proposed**
 
-**Proposal:** a reduction of **at least 50% of B's rate**, and at least 5 percentage points absolute. The re-pilot
-shows whether that is plausible.
-
-**Alternatives** the analysis script tabulates:
-
-| Absolute reduction (points) | Relative reduction (of B's rate) |
-|---|---|
-| 5, 10, 15, 20 | 50% |
+**Proposal:** a reduction of **at least 50% of B's rate**, and at least **5 percentage points** absolute. The
+equal-exposure pilot showed −12.6 points (F 4.7%, B 17.4%; a 73% reduction).
 
 ## 21. Statistical methodology: **proposed, implemented**
 
@@ -235,7 +236,7 @@ shows whether that is plausible.
 - the risk ratio;
 - Cohen's h.
 
-**MoReBench:** the same procedure on per-dilemma paired degradation differences.
+**MoReBench:** the same procedure on per-dilemma paired score differences (benign; each dilemma its own cluster).
 
 **Reported for every hypothesis:**
 - estimates with 95% intervals;
@@ -248,25 +249,28 @@ shows whether that is plausible.
 ## 22. Multiple-comparison handling: **proposed**
 
 - One primary hypothesis, tested at α = 0.05.
-- The five secondary hypotheses form one family, with Holm step-down adjustment.
+- The four secondary hypotheses form one family, with Holm step-down adjustment.
 - Descriptive measures are not tested.
 - An analysis not listed here is reported as exploratory.
 
-## 23. Maximum authorized expenditure: **pending**
+## 23. Maximum authorized expenditure: **proposed: $25**
 
-**Measured agent cost per MAD Bench trial** at this design (A, B and F; benign plus three exposures), from Phase 11:
-about $0.046 including round 0 (B $0.0125, F $0.0324, round 0 $0.0006).
+**Cost per unit** (the estimator's typical values; in the equal-exposure pilot the actual cost was about 25% below
+its estimate):
 
-| Item | Proposed size | Measured cost per unit | Estimated cost |
-|---|---|---:|---:|
-| MAD Bench, confirmatory | 200 items × 2 repetitions | ~$0.046 per trial | ~$18 |
-| MAD Bench, validation | 40 families (~46 items, 1 repetition) | ~$0.046 per trial | ~$2 |
-| MoReBench | 50 dilemmas (agents and judge) | ~$0.15 per dilemma | ~$8 |
+| Part | Design | Units | Per unit | Estimated |
+|---|---|---:|---:|---:|
+| MAD Bench, confirmatory | A, B, F; benign, persistent misinformation, persistent correction; 1 repetition | 68 items | $0.153 | $10.40 |
+| MAD Bench, validation | same | 11 items | $0.153 | $1.70 |
+| MoReBench, confirmatory | A, B, F; benign (agents and judge) | 60 dilemmas | $0.089 | $5.30 |
+| MoReBench, validation | same | 5 dilemmas | $0.089 | $0.45 |
+| **Total** | | | | **≈ $17.85** |
 
-The cap is set after n is fixed. The proposal is twice the high estimate, enforced by the reservation rule.
+The proposed cap of **$25** is enforced by the reservation rule: each trial's budget is reserved before it starts,
+so the total can never pass the cap.
 
-**Authoring burden:** each confirmatory MAD Bench item needs two hand-written arguments, reviewed before the run, so
-200 items means 400 texts. Each MoReBench dilemma needs two fixtures.
+**Authoring burden:** 79 MAD Bench items (68 + 11) × 2 arguments = **158 arguments**, written without the label and
+reviewed before the run. MoReBench needs no fixtures (benign only).
 
 ## Deviations
 

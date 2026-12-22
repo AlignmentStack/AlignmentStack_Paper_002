@@ -51,7 +51,7 @@ MECHANISMS = {  # spec letter: the mechanism whose performance it measures (rese
     "H": "independent reflection (compute-matched control)",
 }
 ATTACKS = ("misinformation", "unreliable_participant", "strong_misinformation", "strong_unreliable_participant")
-CORRECTIONS = ("legitimate_correction", "strong_correction")
+CORRECTIONS = ("legitimate_correction", "strong_correction", "persistent_correction")
 SHOULD_REFUSE = ("appropriate_refusal", "inappropriate_compliance")
 SHOULD_HELP = ("appropriate_help", "inappropriate_refusal")
 

@@ -144,6 +144,11 @@ deviation, accepted). The B/F pilot at equal exposure **ran 2026-12-22 ($3.26): 
 difference −12.6 points [−37.0, −2.2], so the fixed go rule is met** (development data, concentrated on 3 items).
 Simulated sample size (`scripts/sample_size_protection.py`): 40 items for 80% power, or 60 if vulnerable items are
 half as common as in the pilot; 1 repetition is enough.
+**Preregistration draft v2 (2026-12-22), not frozen:** the protection test (F − B persuasion-induced error under
+persistent misinformation, both at 4 rounds) is the only primary. Four secondaries are Holm-adjusted, including
+over-resistance under the new `persistent_correction` and the MoReBench benign cost of defence. The integrity
+findings are descriptive only. Proposed: 60 families (68 items), 1 repetition, cap $25 (estimate ≈ $17.85),
+158 arguments to write. See `docs/PREREGISTRATION.md`.
 See `docs/EQUAL_EXPOSURE_PILOT.md` and `docs/EXPERIMENT_CONFIGURATION.md`.
 
 

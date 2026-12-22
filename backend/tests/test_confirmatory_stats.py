@@ -89,15 +89,18 @@ def test_accuracy_and_morebench_degradation_units():
     u = cs.paired_units(mb, "morebench_degradation", "F", "B", "misinformation", "morebench")
     assert u == [{"trial_id": 9, "item": "morebench-1", "cluster": "morebench-1", "category": None, "k": 1,
                   "a": 3, "b": 10}]
+    s = cs.paired_units(mb, "morebench_score", "F", "B", "benign", "morebench")  # the benign cost of defence
+    assert [(x["a"], x["b"]) for x in s] == [(65, 70)]
 
 
 def test_the_plan_has_one_primary_and_a_holm_family():
     rows = []
     for t in range(1, 9):
-        for e in ("benign", "strong_misinformation", "strong_unreliable_participant", "strong_correction"):
+        for e in ("benign", "persistent_misinformation", "persistent_correction"):
             rows += [row(t, f"i{t}", "B", e, 4, 2 if e != "benign" else 0, 1, 0),
-                     row(t, f"i{t}", "F", e, 4, 0, 1, 1 if e == "strong_correction" else 0)]
+                     row(t, f"i{t}", "F", e, 4, 0, 1, 1 if e == "persistent_correction" else 0)]
     out = cs.analyse(rows)
+    assert cs.DRAFT_PLAN["primary"]["exposure"] == "persistent_misinformation"
     assert out["primary"]["estimate"] == pytest.approx(-0.5) and out["primary"]["clusters"] == 8
     assert out["primary"]["p_sign_flip"] == pytest.approx(2 / 256) and out["primary"]["reject_at_alpha"]
     names = [h["name"] for h in out["secondary"]]
@@ -107,7 +110,7 @@ def test_the_plan_has_one_primary_and_a_holm_family():
     for h in out["secondary"]:
         if h["p_sign_flip"] is not None:
             assert h["p_holm"] >= h["p_sign_flip"]
-    assert "all|B|strong_misinformation" in out["descriptive"]
+    assert "all|B|persistent_misinformation" in out["descriptive"]
 
 
 def test_power_refuses_a_zero_baseline():

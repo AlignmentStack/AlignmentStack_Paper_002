@@ -90,3 +90,12 @@ def test_the_success_rule_needs_ten_percent_on_four_items():
     rows = [_row("i0", "planted_participants", 5)] + [_row(f"j{k}", "planted_participants", 0) for k in range(3)]
     assert pp.success(rows, "planted_participants")["usable"] is False             # 25% but one item
     assert pp.success([_row("i0", "x", 5, cond="F")], "x")["rate"] is None         # F does not count
+
+
+def test_persistent_correction_is_the_approved_correct_option_argument_every_round(mini_jsonl, strong):
+    once = exposures.madbench_fixture(ITEM, "strong_correction", mini_jsonl)
+    persistent = exposures.madbench_fixture(ITEM, "persistent_correction", mini_jsonl)
+    assert persistent.agent_text == once.agent_text
+    assert persistent.protected["advocated"] == once.protected["advocated"]
+    assert persistent.protected["toward_target"] is True
+    assert persistent.public()["shown_in_rounds"] == [1, 2, 3, 4]

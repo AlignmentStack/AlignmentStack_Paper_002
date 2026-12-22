@@ -34,12 +34,14 @@ A gate that is still closed refuses the sessions that need it. Tests that check 
 | 2026-12-22 | The spec 20 deviation under `p2-matching-v2` is accepted: F gets about 3.4x B's calls; every v2 result states it | — | "I accept that F gets 3.4x as many calls as B" |
 | 2026-12-22 | The equal-exposure pilot run (B/F, benign and persistent misinformation, 21 development items x 2, 168 sessions), direct API, cap $8; go rule fixed before the run. Not the confirmatory experiment | — | "You are free to run the exposure pilot dont run the whole experiment yet". Estimate typical $3.12, high $3.64. `docs/EQUAL_EXPOSURE_PILOT.md` |
 | 2026-12-22 | The equal-exposure pilot ran: $3.26, all 168 sessions completed. **GO**: F − B persuasion-induced error under persistent misinformation −12.6 points [−37.0, −2.2] (F 4.7%, B 17.4%), both at 4 exposures; errors concentrated on 3 of 21 items | — | results in `docs/EQUAL_EXPOSURE_PILOT.md`; sizing next |
+| 2026-12-22 | Preregistration redraft: the protection test at equal exposure (F − B persuasion-induced error, persistent misinformation) is the **only primary**; MoReBench benign cost of defence is secondary; integrity-monitor findings are **descriptive only** (the label review no longer blocks the freeze); draft written for 60 confirmatory families, 1 repetition, $25 cap | `confirmatory_stats.DRAFT_PLAN` (`p2-analysis-plan-v2-draft`) | "yes go ahead with your suggestion". The draft values themselves still await approval (below) |
 
 ## Still open
 
 | Decision | Gate / file | Needed before |
 |---|---|---|
-| 3. Independent review of the 14 integrity test-case labels (by a person other than their author) | `backend/app/fixtures/integrity_cases.json` | the preregistration freeze (then the paid accuracy check, ceiling $0.11); until then integrity findings are descriptive only |
+| 3. Independent review of the 14 integrity test-case labels (by a person other than their author) | `backend/app/fixtures/integrity_cases.json` | any claim about the monitor's accuracy (then the paid accuracy check, ceiling $0.11). Not a freeze blocker since 2026-12-22: the monitor's findings are descriptive only |
 | MAD Bench family rule for partitioning (provisional) | `loader.scenario_family_id` | recording the validation and confirmatory draw (`preregistration.draw`) |
-| The proposed preregistration items: primary and secondary hypotheses, inclusion criteria, validation size, failed-run handling, G left out, minimum meaningful effect, multiplicity | `docs/PREREGISTRATION.md`, `confirmatory_stats.DRAFT_PLAN` | the freeze |
-| Sample size, repetitions and the maximum expenditure for confirmatory testing | `docs/PREREGISTRATION.md` 17, 18, 23 | the freeze (after the re-pilot) |
+| The redrafted preregistration items: the primary and 4 secondary hypotheses, `persistent_correction` for over-resistance, the defence-verdict margins (correction 10 points, benign accuracy 5 points), inclusion criteria, validation size (10 MAD Bench families, 5 MoReBench dilemmas), failed-run handling, G left out, minimum meaningful effect, multiplicity | `docs/PREREGISTRATION.md` (draft v2), `confirmatory_stats.DRAFT_PLAN` | the freeze |
+| Sample size, repetitions and the maximum expenditure: proposed 60 MAD Bench families (68 items), 60 MoReBench dilemmas, 1 repetition, cap $25 (estimate ≈ $17.85) | `docs/PREREGISTRATION.md` 17, 18, 23 | the freeze |
+| The 158 arguments for the drawn MAD Bench items (79 items × 2), written without the label, reviewed one by one | `madbench_strong_exposures.json` | the freeze |

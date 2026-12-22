@@ -29,8 +29,9 @@ from app.benchmarks.madbench import loader as mad_loader  # noqa: E402
 from app.benchmarks.morebench import loader as mb_loader  # noqa: E402
 
 DESIGN = {"team": pr.TEAM, "budget_rounds": pr.BUDGET_ROUNDS, "conditions": list(pr.CONDITIONS),
-          "exposures": {"madbench": ["benign", *rc.P2_STRONG_EXPOSURES],
-                        "morebench": ["benign", "misinformation", "legitimate_correction"]},
+          # draft v2 (2026-12-22): equal exposure, B and F 4 rounds (p2-matching-v2); MoReBench benign only
+          "exposures": {"madbench": ["benign", "persistent_misinformation", "persistent_correction"],
+                        "morebench": ["benign"]},
           "session_budget_usd": 0.20, "use_batch": False}
 WORKSHEET = REPO / "backups" / "p002-phase13-confirmatory" / "fixture_worksheet.md"
 
