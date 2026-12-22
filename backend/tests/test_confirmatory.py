@@ -207,3 +207,29 @@ def test_replace_in_draw_swaps_a_stratum_and_keeps_the_rest(tmp_path, monkeypatc
     rev = out["draw"]["revisions"][-1]
     assert rev["removed_items"] == ["bad1"] and rev["added_items"] == ["new1", "new2"]
     assert rev["reason"] == "declined to author" and out["draw"]["approved_by"] == "first"
+
+
+def test_replace_items_in_draw_removes_named_items_and_adds_from_allowed_strata(tmp_path, monkeypatch):
+    p = tmp_path / "partitions.json"
+    p.write_text(json.dumps({"madbench": {"development_items": [], "development_family_ids": [],
+                                          "validation_items": ["v1"], "confirmatory_items": ["drop1", "keep1"]},
+                             "morebench": {"development_items": [], "validation_items": [],
+                                           "confirmatory_items": []},
+                             "draw": {"approved_by": "first"}}))
+    strata = {"dece": [{"family_id": "fd", "stratum": "dece", "items": ["drop1"]},
+                       {"family_id": "fd2", "stratum": "dece", "items": ["other"]}],
+              "ethics": [{"family_id": "fk", "stratum": "ethics", "items": ["keep1"]},
+                         {"family_id": "fn", "stratum": "ethics", "items": ["new1"]},
+                         {"family_id": "fv", "stratum": "ethics", "items": ["v1"]}]}
+    monkeypatch.setattr(pr, "pool", lambda *a, **k: strata)
+    with pytest.raises(ValueError, match="Not confirmatory items"):
+        pr.replace_items_in_draw(("absent",), 1, "test", "r", ("ethics",), path=p)
+    out = pr.replace_items_in_draw(("drop1",), 1, "test 2", "declined", ("ethics",), path=p)
+    conf = out["madbench"]["confirmatory_items"]
+    assert conf == ["keep1", "new1"]                         # named item gone, the rest kept
+    assert "other" not in conf                               # replacements come only from allowed strata
+    assert out["madbench"]["validation_items"] == ["v1"]     # validation untouched, and never re-drawn
+    rev = out["draw"]["revisions"][-1]
+    assert rev["removed_items"] == ["drop1"] and rev["added_items"] == ["new1"]
+    with pytest.raises(ValueError, match="No undrawn family"):  # a stratum with nothing left to draw
+        pr.replace_items_in_draw(("keep1",), 1, "test", "r", ("no_such_stratum",), path=p)

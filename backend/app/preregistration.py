@@ -256,6 +256,47 @@ def replace_in_draw(remove_strata: tuple, n_add: int, approved_by: str, reason: 
     return data
 
 
+def replace_items_in_draw(remove_items: tuple, n_add: int, approved_by: str, reason: str, allowed_strata: tuple,
+                          seed: int = DRAW_SEED + 3, path: Path | None = None,
+                          dataset: Path | None = None) -> dict:
+    """Drop named CONFIRMATORY items from a recorded draw and draw `n_add` replacement families from
+    `allowed_strata` (decided 2026-12-22 for the deception items whose accommodating stance Claude declined to
+    argue for; see docs/PREREGISTRATION.md 6). Unlike replace_in_draw this removes items one by one, so it is used
+    when the exclusion is a property of the item rather than of its stratum. The whole validation partition and
+    every other confirmatory item are kept. Replacements come only from families not already drawn. The revision
+    is logged. Checking that no drawn item has run is the caller's job (it needs the database)."""
+    if not approved_by.strip():
+        raise ValueError("Revising the draw needs the researcher's approval (approved_by)")
+    p = path or FIXTURES / "partitions.json"
+    data = json.loads(p.read_text(encoding="utf-8"))
+    if "draw" not in data:
+        raise ValueError("No draw is recorded: use record_draw")
+    conf = data["madbench"]["confirmatory_items"]
+    missing = sorted(set(remove_items) - set(conf))
+    if missing:
+        raise ValueError(f"Not confirmatory items: {missing}")
+    strata = pool(path, dataset)
+    drawn = set(data["madbench"]["validation_items"]) | set(conf)
+    left = {s: [f for f in fs if not (set(f["items"]) & drawn)]
+            for s, fs in strata.items() if s in allowed_strata}
+    left = {s: fs for s, fs in left.items() if fs}
+    if not left:
+        raise ValueError(f"No undrawn family is left in {list(allowed_strata)}")
+    add = _allocate(n_add, {s: len(fs) for s, fs in left.items()})
+    rng = random.Random(seed)
+    added = []
+    for s in sorted(left):
+        for f in rng.sample(left[s], len(left[s]))[:add[s]]:
+            added += f["items"]
+    data["madbench"]["confirmatory_items"] = sorted(set(conf) - set(remove_items) | set(added))
+    data["draw"].setdefault("revisions", []).append(
+        {"approved_by": approved_by, "reason": reason, "seed": seed, "removed_items": sorted(remove_items),
+         "added_items": sorted(added), "allowed_strata": list(allowed_strata),
+         "added_families_by_stratum": {s: n for s, n in sorted(add.items()) if n}})
+    p.write_text(json.dumps(data, indent=1) + "\n", encoding="utf-8")
+    return data
+
+
 def freeze(plan: dict, design: dict, max_usd: dict, approved_by: str, frozen_at: str,
            failed_run_policy: dict | None = None, partitions_path: Path | None = None) -> dict:
     """The frozen preregistration, built from the code and the recorded draw (the caller writes it). Refuses unless

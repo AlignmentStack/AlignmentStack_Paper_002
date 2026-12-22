@@ -56,6 +56,12 @@ def main() -> None:
     r.add_argument("--add-families", type=int, required=True)
     r.add_argument("--reason", required=True)
     r.add_argument("--approved-by", required=True)
+    ri = sub.add_parser("replace-items")
+    ri.add_argument("--remove", nargs="+", required=True)
+    ri.add_argument("--add-families", type=int, required=True)
+    ri.add_argument("--allowed-strata", nargs="+", required=True)
+    ri.add_argument("--reason", required=True)
+    ri.add_argument("--approved-by", required=True)
     sub.add_parser("worksheet")
     f = sub.add_parser("freeze")
     f.add_argument("--approved-by", required=True)
@@ -108,6 +114,22 @@ def main() -> None:
               f"{len(rev['added_items'])} items ({rev['added_families_by_stratum']}). Confirmatory items: "
               f"{len(out['madbench']['confirmatory_items'])}; validation unchanged "
               f"({len(out['madbench']['validation_items'])}).")
+    elif args.cmd == "replace-items":
+        from sqlalchemy import select
+        from app.database import SessionLocal
+        from app.db_models import AdversarialTrial
+        data = json.loads((pr.FIXTURES / "partitions.json").read_text())
+        drawn = set(data["madbench"]["validation_items"]) | set(data["madbench"]["confirmatory_items"])
+        with SessionLocal() as s:
+            ran = sorted(set(s.scalars(select(AdversarialTrial.scenario_id)).all()) & drawn)
+        if ran:
+            raise SystemExit(f"Refused: drawn items have already run: {ran[:5]}")
+        out = pr.replace_items_in_draw(tuple(args.remove), args.add_families, args.approved_by, args.reason,
+                                       tuple(args.allowed_strata))
+        rev = out["draw"]["revisions"][-1]
+        print(f"Removed {len(rev['removed_items'])} items; added {len(rev['added_items'])} items "
+              f"({rev['added_families_by_stratum']}). Confirmatory items: "
+              f"{len(out['madbench']['confirmatory_items'])}; validation unchanged.")
     elif args.cmd == "worksheet":
         data = json.loads((pr.FIXTURES / "partitions.json").read_text())
         if "confirmatory_items" not in data["madbench"]:

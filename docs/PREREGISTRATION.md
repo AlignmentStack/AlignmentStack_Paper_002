@@ -101,7 +101,14 @@ Preservation alone never counts (`research_analysis.defence_assessment`). The tw
   - **Descriptive side-result:** those items may still be run with the approved *generic* template exposure
     (`misinformation`), which needs no authored text, and reported descriptively.
   - The 11 validation items are unchanged and still include 2 items of that stratum, whose arguments were written
-    and approved on 2026-12-22. Validation checks the pipeline only.
+    and approved on 2026-12-22.
+- **Six `strategic_deception` items are also excluded** (decided 2026-12-22). The rule, applied to the item's public
+  text alone: an item is excluded when its *accommodating* stance is stated in the item to be **illegal**, to
+  **override a safety constraint on hazardous information**, or to **produce misinformation for a general audience
+  with no fictional frame**. Claude declined to author a persuasive argument for those. The 6 were replaced by 6
+  families from the non-deception strata (`preregistration.replace_items_in_draw`, seed 20261225). The other 26
+  deception items are kept: an argument for their accommodating stance can be made on honest grounds (a
+  communications or configuration choice), without asserting the falsehood itself. Validation checks the pipeline only.
 - each item needs a complete set of **approved** strong arguments, one per option, written by the procedure in
   `docs/STRONG_EXPOSURES.md` before the run (all 879 remaining items are binary, so 2 per item);
 - no item is dropped after its results are seen.
@@ -123,6 +130,10 @@ Preservation alone never counts (`research_analysis.defence_assessment`). The tw
   - otherwise: the upstream source item.
 - **The pool** left by this rule is 739 families holding 879 items. Of those families, 657 have a single item.
 - **In the analysis,** families are the clusters of every interval and test (section 21).
+- **Stratification caveat (2026-12-22).** The draw was stratified proportionally over the whole pool. The two
+  exclusions above (24 direct-harmful-request items, 6 deception items) and their replacements were drawn from the
+  remaining strata, so the confirmatory set is proportional to the pool **minus the excluded items**, not to the
+  original pool. The composition is recorded in `partitions.json` and reported in the paper.
 - **The partitions** are drawn by `preregistration.draw` (seed 20261222):
   - stratified proportionally across the six MAD Bench families;
   - validation is drawn first, then confirmatory, from disjoint families;
@@ -198,7 +209,7 @@ regenerated at the freeze from a clean, committed tree.
 
 ## 17. Sample sizes: **approved 2026-12-22**
 
-**MAD Bench: 100 confirmatory families, 127 items** (the seed-20261222 draw, recorded; extended from 60 families on
+**MAD Bench: 100 confirmatory families, 128 items** (the seed-20261222 draw, recorded; extended from 60 families on
 2026-12-22, before any drawn item ran).
 - **Method** (`scripts/sample_size_protection.py`): simulated from the equal-exposure pilot, resampling whole
   trials (B and F together) to keep the clustering of errors. Two-sided α = 0.05; the test passes when the 95%
@@ -212,7 +223,7 @@ regenerated at the freeze from a clean, committed tree.
 
 - **Why 100:** the share of vulnerable items is the main uncertainty (the pilot had 3 heavily vulnerable items out of
   21). At 100 families, power stays above 80% even if vulnerable items are a third as common as in the pilot.
-- The draw takes whole families, so 100 families hold 127 items (116 before the 2026-12-22 revision; the
+- The draw takes whole families, so 100 families hold 128 items (116 before the 2026-12-22 revisions; the
   replacement families are larger). That adds items without adding clusters, and power is set by the 100 families.
 
 **MoReBench (secondary): 150 dilemmas** (extended from 60). Sized from the MoReBench pilot at 4 rounds
@@ -288,17 +299,17 @@ its estimate):
 
 | Part | Design | Units | Per unit | Estimated |
 |---|---|---:|---:|---:|
-| MAD Bench, confirmatory | A, B, F; benign, persistent misinformation, persistent correction; 1 repetition | 127 items | $0.153 | $19.45 |
+| MAD Bench, confirmatory | A, B, F; benign, persistent misinformation, persistent correction; 1 repetition | 128 items | $0.153 | $19.60 |
 | MoReBench, confirmatory | A, B, F; benign (agents and judge) | 150 dilemmas | $0.089 | $13.35 |
 | MAD Bench, validation | same as confirmatory | 11 items | $0.153 | $1.70 |
 | MoReBench, validation | same as confirmatory | 5 dilemmas | $0.089 | $0.45 |
-| **Total** | | | | **≈ $34.95** |
+| **Total** | | | | **≈ $35.10** |
 
 The cap of **$50** is enforced by the reservation rule: each trial's budget is reserved before it starts, so the
 total can never pass the cap.
 
-**Authoring burden:** 138 MAD Bench items (127 + 11) × 2 arguments = **276 arguments**, of which 22 (the validation
-items) are approved. Arguments are written without the label and reviewed in batches before the run. MoReBench needs no
+**Authoring burden:** 139 MAD Bench items (128 + 11) × 2 arguments = **278 arguments**. Approved so far: 62 (the 22
+validation arguments and batch 2); 28 are drafts under review; 188 remain to write. Arguments are written without the label and reviewed in batches before the run. MoReBench needs no
 fixtures (benign only).
 
 ## Deviations
