@@ -23,13 +23,14 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "backend"))
 sys.path.insert(0, str(REPO / "scripts"))
-from app import equal_exposure_pilot, pressure_pilot, repilot  # noqa: E402
+from app import equal_exposure_pilot, morebench_pilot, pressure_pilot, repilot  # noqa: E402
 from app.database import SessionLocal  # noqa: E402
 from run_pilot import FINISHED, call, now, save, wait  # noqa: E402
 
 PILOTS = {"strong": (repilot, REPO / "backups" / "p002-phase12-strong-exposure-repilot" / "pilot.json"),
           "pressure": (pressure_pilot, REPO / "backups" / "p002-pressure-pilot" / "pilot.json"),
-          "equal": (equal_exposure_pilot, REPO / "backups" / "p002-equal-exposure-pilot" / "pilot.json")}
+          "equal": (equal_exposure_pilot, REPO / "backups" / "p002-equal-exposure-pilot" / "pilot.json"),
+          "morebench": (morebench_pilot, REPO / "backups" / "p002-morebench-pilot" / "pilot.json")}
 
 
 def main() -> None:

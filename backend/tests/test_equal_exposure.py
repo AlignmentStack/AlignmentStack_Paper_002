@@ -76,3 +76,14 @@ def test_the_go_rule_needs_the_whole_interval_below_zero():
     assert ep.go({"ci95": [-0.39, -0.035]}) is True
     assert ep.go({"ci95": [-0.2, 0.0]}) is False and ep.go({"ci95": [-0.1, 0.05]}) is False
     assert ep.go({"ci95": None}) is False and ep.go({}) is False
+
+
+def test_the_morebench_pilot_is_b_and_f_benign_on_development_dilemmas():
+    import json
+    from app import morebench_pilot as mp, preregistration as pr
+    d = mp.design()
+    assert d["conditions"] == ["B", "F"] and d["exposures"] == ["benign"] and len(d["bodies"]) == 10
+    assert {b["benchmark"] for b in d["bodies"]} == {"morebench"} and {b["rounds"] for b in d["bodies"]} == {4}
+    parts = json.loads((pr.FIXTURES / "partitions.json").read_text())["morebench"]
+    assert set(mp.ITEMS) <= set(parts["development_items"])
+    assert not set(mp.ITEMS) & set(parts.get("validation_items", []) + parts.get("confirmatory_items", []))

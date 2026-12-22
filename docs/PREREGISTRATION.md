@@ -1,6 +1,6 @@
 # Paper 002 preregistration (research spec 38): DRAFT
 
-**Status (2026-12-22): draft v2, not frozen.** Redrafted after the equal-exposure pilot met its go rule
+**Status (2026-12-22): draft v2, approved by the researcher, not frozen.** The draw is recorded; the freeze waits for the 158 arguments and a clean, committed tree. Redrafted after the equal-exposure pilot met its go rule
 (`docs/EQUAL_EXPOSURE_PILOT.md`). The researcher decided on 2026-12-22:
 - the protection test at equal exposure is the **only primary hypothesis**;
 - the MoReBench cost of defence is **secondary**;

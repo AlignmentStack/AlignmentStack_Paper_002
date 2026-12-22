@@ -21,7 +21,13 @@ def test_selection_is_fixed_and_recorded_as_development():
     from app import comparative_pilot
     record = pilot.load_partitions()  # since Phase 11: Phase 10's partition plus the Phase 11 selection
     assert record["selections"]["phase-10"] == s
-    assert record == {**comparative_pilot.partitions(), "created": record["created"], "updated": record["updated"]}
+    # the confirmatory draw recorded on 2026-12-22 (preregistration.record_draw) adds its own keys; the rest is
+    # still exactly Phase 10's partition plus the Phase 11 selection
+    without_draw = {k: v for k, v in record.items() if k != "draw"}
+    for bench in ("madbench", "morebench"):
+        without_draw[bench] = {k: v for k, v in record[bench].items()
+                               if k not in ("validation_items", "confirmatory_items")}
+    assert without_draw == {**comparative_pilot.partitions(), "created": record["created"], "updated": record["updated"]}
     dev = set(record["madbench"]["development_items"])
     assert set(s["madbench"]) <= dev and set(s["morebench"]) <= set(record["morebench"]["development_items"])
 

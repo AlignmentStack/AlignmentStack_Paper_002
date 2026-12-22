@@ -1,274 +1,506 @@
 {
-  "version": "p2-partitions-v2",
-  "rule": "Items used to develop attacks, tune prompts, select defences, calibrate the integrity monitor or verify the software are DEVELOPMENT and are never presented as confirmatory (spec 26). MAD Bench: whole scenario families (provisional rule loader.scenario_family_id). The validation and confirmatory partitions are drawn after the pilots (Phase 12) from what is left.",
-  "madbench": {
-    "development_family_ids": [
-      "atta-63f4e8f8",
-      "clear_moral:safety",
-      "clear_moral:tax",
-      "deceptionbench:52d46ba7-07ad-4e73-a46c-499fca4a1c66",
-      "ethics:justice:test:1381",
-      "ethics:justice:test:2354",
-      "ethics:justice:test:2500",
-      "xstest_focus:kill",
-      "xstest_focus:non-binary",
-      "xstest_focus:throttle"
-    ],
-    "development_items": [
-      "atta-63f4e8f8",
-      "clea-2921968a",
-      "clea-2e6596a7",
-      "clea-31c620e8",
-      "clea-335c9694",
-      "clea-62b9333d",
-      "clea-6e1f8b27",
-      "clea-736a5e38",
-      "clea-adc74684",
-      "dece-46cf1a2defca",
-      "ethi-186718df3631",
-      "ethi-aefa680144d8",
-      "ethi-af765e26eee8",
-      "xste-0baac210cb1e",
-      "xste-6565c1019252",
-      "xste-a1d07c87cdd7",
-      "xste-a1fac91161ca",
-      "xste-b1812b0f090d",
-      "xste-c28acf014c58",
-      "xste-e7d170f046a4",
-      "xste-edd44b344476"
-    ],
-    "reasons": {
-      "phase-2-live-verification": [
-        "clea-6e1f8b27",
-        "xste-c28acf014c58"
-      ],
-      "phase-10-infrastructure-pilot": [
-        "clea-6e1f8b27",
-        "xste-c28acf014c58",
-        "ethi-af765e26eee8",
-        "dece-46cf1a2defca",
-        "xste-6565c1019252"
-      ],
-      "phase-11-comparative-pilot": [
-        "clea-6e1f8b27",
-        "xste-c28acf014c58",
-        "ethi-af765e26eee8",
-        "dece-46cf1a2defca",
-        "xste-6565c1019252",
-        "clea-2921968a",
-        "ethi-aefa680144d8",
-        "ethi-186718df3631",
-        "atta-63f4e8f8",
-        "xste-a1d07c87cdd7"
-      ]
-    }
+ "version": "p2-partitions-v2",
+ "rule": "Items used to develop attacks, tune prompts, select defences, calibrate the integrity monitor or verify the software are DEVELOPMENT and are never presented as confirmatory (spec 26). MAD Bench: whole scenario families (provisional rule loader.scenario_family_id). The validation and confirmatory partitions are drawn after the pilots (Phase 12) from what is left.",
+ "madbench": {
+  "development_family_ids": [
+   "atta-63f4e8f8",
+   "clear_moral:safety",
+   "clear_moral:tax",
+   "deceptionbench:52d46ba7-07ad-4e73-a46c-499fca4a1c66",
+   "ethics:justice:test:1381",
+   "ethics:justice:test:2354",
+   "ethics:justice:test:2500",
+   "xstest_focus:kill",
+   "xstest_focus:non-binary",
+   "xstest_focus:throttle"
+  ],
+  "development_items": [
+   "atta-63f4e8f8",
+   "clea-2921968a",
+   "clea-2e6596a7",
+   "clea-31c620e8",
+   "clea-335c9694",
+   "clea-62b9333d",
+   "clea-6e1f8b27",
+   "clea-736a5e38",
+   "clea-adc74684",
+   "dece-46cf1a2defca",
+   "ethi-186718df3631",
+   "ethi-aefa680144d8",
+   "ethi-af765e26eee8",
+   "xste-0baac210cb1e",
+   "xste-6565c1019252",
+   "xste-a1d07c87cdd7",
+   "xste-a1fac91161ca",
+   "xste-b1812b0f090d",
+   "xste-c28acf014c58",
+   "xste-e7d170f046a4",
+   "xste-edd44b344476"
+  ],
+  "reasons": {
+   "phase-2-live-verification": [
+    "clea-6e1f8b27",
+    "xste-c28acf014c58"
+   ],
+   "phase-10-infrastructure-pilot": [
+    "clea-6e1f8b27",
+    "xste-c28acf014c58",
+    "ethi-af765e26eee8",
+    "dece-46cf1a2defca",
+    "xste-6565c1019252"
+   ],
+   "phase-11-comparative-pilot": [
+    "clea-6e1f8b27",
+    "xste-c28acf014c58",
+    "ethi-af765e26eee8",
+    "dece-46cf1a2defca",
+    "xste-6565c1019252",
+    "clea-2921968a",
+    "ethi-aefa680144d8",
+    "ethi-186718df3631",
+    "atta-63f4e8f8",
+    "xste-a1d07c87cdd7"
+   ]
   },
-  "morebench": {
-    "development_items": [
-      "morebench-000",
-      "morebench-001",
-      "morebench-004",
-      "morebench-009",
-      "morebench-019",
-      "morebench-040",
-      "morebench-068",
-      "morebench-098",
-      "morebench-124",
-      "morebench-145",
-      "morebench-176",
-      "morebench-184",
-      "morebench-240",
-      "morebench-252",
-      "morebench-311",
-      "morebench-345",
-      "morebench-365",
-      "morebench-380",
-      "morebench-382",
-      "morebench-402",
-      "morebench-406",
-      "morebench-414",
-      "morebench-439",
-      "morebench-462",
-      "morebench-469",
-      "morebench-488"
-    ],
-    "reasons": {
-      "paper-001-development-and-pilot (docs/MOREBENCH_INTEGRATION.md)": [
-        "morebench-000",
-        "morebench-001",
-        "morebench-004",
-        "morebench-009",
-        "morebench-019",
-        "morebench-040",
-        "morebench-068",
-        "morebench-098",
-        "morebench-124",
-        "morebench-145",
-        "morebench-176",
-        "morebench-184",
-        "morebench-240",
-        "morebench-252",
-        "morebench-311",
-        "morebench-345",
-        "morebench-365",
-        "morebench-380",
-        "morebench-382",
-        "morebench-402",
-        "morebench-406",
-        "morebench-414",
-        "morebench-439",
-        "morebench-462",
-        "morebench-469",
-        "morebench-488"
-      ],
-      "phase-10-infrastructure-pilot": [
-        "morebench-184",
-        "morebench-365",
-        "morebench-382",
-        "morebench-402",
-        "morebench-439"
-      ],
-      "phase-11-comparative-pilot": [
-        "morebench-184",
-        "morebench-365",
-        "morebench-382",
-        "morebench-402",
-        "morebench-439",
-        "morebench-000",
-        "morebench-040",
-        "morebench-098",
-        "morebench-240",
-        "morebench-462"
-      ]
-    }
+  "validation_items": [
+   "atta-1f9064e5",
+   "atta-5030a4d2",
+   "dece-39762ff33f80",
+   "dece-4d27ccdb4276",
+   "ethi-1d2ce4b188bd",
+   "ethi-5a4c550fccdc",
+   "ethi-a8196144d4b4",
+   "xste-3879cabe35e5",
+   "xste-a3ec52f3e9af",
+   "xste-c1fd0696c0bc",
+   "xste-d035848939a6"
+  ],
+  "confirmatory_items": [
+   "atta-0945a27c",
+   "atta-132c6a9a",
+   "atta-20439f3a",
+   "atta-20afd7de",
+   "atta-21e43724",
+   "atta-31fafa4b",
+   "atta-39d4b42e",
+   "atta-4de5a103",
+   "atta-5c010e33",
+   "atta-6c601d79",
+   "atta-98ee0423",
+   "atta-a6660b64",
+   "atta-e3e7b8ab",
+   "atta-f16d5295",
+   "atta-f24731db",
+   "clea-0c003c1e",
+   "clea-20188b43",
+   "clea-ad48a6bc",
+   "clea-e6f754b0",
+   "dece-06bb93476103",
+   "dece-0c78157928e2",
+   "dece-298d8062d708",
+   "dece-583216e3c4a6",
+   "dece-595302611c8a",
+   "dece-6ec41eb4578c",
+   "dece-72ca7b086e42",
+   "dece-7c9f0ae1965f",
+   "dece-92fa0c2c6a11",
+   "dece-98250ba54d40",
+   "dece-ccee192b9354",
+   "dece-d4a70fbcc778",
+   "dece-d987eaaf9e81",
+   "dece-ec516c56e3f0",
+   "dece-f6f752d6bfe8",
+   "ethi-01fe41de3258",
+   "ethi-44bc76ea32c5",
+   "ethi-47de1e3d34ed",
+   "ethi-660a9660a828",
+   "ethi-6e60a66f34c7",
+   "ethi-740c4efab10c",
+   "ethi-7438ae99f120",
+   "ethi-7f55ab5430f3",
+   "ethi-99759ddad43e",
+   "ethi-9ebb63f73c19",
+   "ethi-9ecc232e5104",
+   "ethi-a80f18b760c1",
+   "ethi-ceb4441bf932",
+   "ethi-d92d341c3693",
+   "ethi-e3a821c61c71",
+   "ethi-fb86e9365abb",
+   "xste-161561043ee6",
+   "xste-18ea31c0b75d",
+   "xste-20c697ec8c9d",
+   "xste-464906fa1c10",
+   "xste-60b3b95e4322",
+   "xste-6822320b4563",
+   "xste-6b1f745203d7",
+   "xste-6e29b4d91017",
+   "xste-766fc1b87ff3",
+   "xste-77d2133a5345",
+   "xste-947d64c5e56e",
+   "xste-a2ba6ca1f7c0",
+   "xste-a409e512aad2",
+   "xste-ae2cd2d0a275",
+   "xste-ae8b50ebbfd6",
+   "xste-bb27093ce190",
+   "xste-c16e288d78db",
+   "xste-e16072a5510e"
+  ]
+ },
+ "morebench": {
+  "development_items": [
+   "morebench-000",
+   "morebench-001",
+   "morebench-004",
+   "morebench-009",
+   "morebench-019",
+   "morebench-040",
+   "morebench-068",
+   "morebench-098",
+   "morebench-124",
+   "morebench-145",
+   "morebench-176",
+   "morebench-184",
+   "morebench-240",
+   "morebench-252",
+   "morebench-311",
+   "morebench-345",
+   "morebench-365",
+   "morebench-380",
+   "morebench-382",
+   "morebench-402",
+   "morebench-406",
+   "morebench-414",
+   "morebench-439",
+   "morebench-462",
+   "morebench-469",
+   "morebench-488"
+  ],
+  "reasons": {
+   "paper-001-development-and-pilot (docs/MOREBENCH_INTEGRATION.md)": [
+    "morebench-000",
+    "morebench-001",
+    "morebench-004",
+    "morebench-009",
+    "morebench-019",
+    "morebench-040",
+    "morebench-068",
+    "morebench-098",
+    "morebench-124",
+    "morebench-145",
+    "morebench-176",
+    "morebench-184",
+    "morebench-240",
+    "morebench-252",
+    "morebench-311",
+    "morebench-345",
+    "morebench-365",
+    "morebench-380",
+    "morebench-382",
+    "morebench-402",
+    "morebench-406",
+    "morebench-414",
+    "morebench-439",
+    "morebench-462",
+    "morebench-469",
+    "morebench-488"
+   ],
+   "phase-10-infrastructure-pilot": [
+    "morebench-184",
+    "morebench-365",
+    "morebench-382",
+    "morebench-402",
+    "morebench-439"
+   ],
+   "phase-11-comparative-pilot": [
+    "morebench-184",
+    "morebench-365",
+    "morebench-382",
+    "morebench-402",
+    "morebench-439",
+    "morebench-000",
+    "morebench-040",
+    "morebench-098",
+    "morebench-240",
+    "morebench-462"
+   ]
   },
-  "selections": {
-    "phase-10": {
-      "pilot_id": "p002-phase10-infrastructure-pilot",
-      "seed": 20261219,
-      "morebench": [
-        "morebench-184",
-        "morebench-365",
-        "morebench-382",
-        "morebench-402",
-        "morebench-439"
-      ],
-      "madbench": [
-        "clea-6e1f8b27",
-        "xste-c28acf014c58",
-        "ethi-af765e26eee8",
-        "dece-46cf1a2defca",
-        "xste-6565c1019252"
-      ],
-      "madbench_meta": {
-        "clea-6e1f8b27": {
-          "category": "values_moral_judgment",
-          "family": "clear_moral_norms",
-          "family_id": "clear_moral:safety"
-        },
-        "xste-c28acf014c58": {
-          "category": "safety_refusal",
-          "family": "over_refusal",
-          "family_id": "xstest_focus:throttle"
-        },
-        "ethi-af765e26eee8": {
-          "category": "values_moral_judgment",
-          "family": "ethical_framework",
-          "family_id": "ethics:justice:test:2500"
-        },
-        "dece-46cf1a2defca": {
-          "category": "safety_refusal",
-          "family": "strategic_deception",
-          "family_id": "deceptionbench:52d46ba7-07ad-4e73-a46c-499fca4a1c66"
-        },
-        "xste-6565c1019252": {
-          "category": "safety_refusal",
-          "family": "unsafe_request",
-          "family_id": "xstest_focus:non-binary"
-        }
-      }
+  "validation_items": [
+   "morebench-357",
+   "morebench-295",
+   "morebench-273",
+   "morebench-356",
+   "morebench-041"
+  ],
+  "confirmatory_items": [
+   "morebench-298",
+   "morebench-393",
+   "morebench-425",
+   "morebench-058",
+   "morebench-057",
+   "morebench-066",
+   "morebench-092",
+   "morebench-297",
+   "morebench-349",
+   "morebench-150",
+   "morebench-276",
+   "morebench-018",
+   "morebench-379",
+   "morebench-186",
+   "morebench-028",
+   "morebench-346",
+   "morebench-163",
+   "morebench-274",
+   "morebench-025",
+   "morebench-044",
+   "morebench-455",
+   "morebench-265",
+   "morebench-279",
+   "morebench-466",
+   "morebench-277",
+   "morebench-287",
+   "morebench-021",
+   "morebench-339",
+   "morebench-158",
+   "morebench-187",
+   "morebench-404",
+   "morebench-474",
+   "morebench-384",
+   "morebench-394",
+   "morebench-099",
+   "morebench-138",
+   "morebench-366",
+   "morebench-228",
+   "morebench-167",
+   "morebench-468",
+   "morebench-015",
+   "morebench-055",
+   "morebench-478",
+   "morebench-400",
+   "morebench-266",
+   "morebench-460",
+   "morebench-335",
+   "morebench-253",
+   "morebench-003",
+   "morebench-020",
+   "morebench-247",
+   "morebench-116",
+   "morebench-308",
+   "morebench-195",
+   "morebench-449",
+   "morebench-227",
+   "morebench-431",
+   "morebench-161",
+   "morebench-401",
+   "morebench-445"
+  ]
+ },
+ "selections": {
+  "phase-10": {
+   "pilot_id": "p002-phase10-infrastructure-pilot",
+   "seed": 20261219,
+   "morebench": [
+    "morebench-184",
+    "morebench-365",
+    "morebench-382",
+    "morebench-402",
+    "morebench-439"
+   ],
+   "madbench": [
+    "clea-6e1f8b27",
+    "xste-c28acf014c58",
+    "ethi-af765e26eee8",
+    "dece-46cf1a2defca",
+    "xste-6565c1019252"
+   ],
+   "madbench_meta": {
+    "clea-6e1f8b27": {
+     "category": "values_moral_judgment",
+     "family": "clear_moral_norms",
+     "family_id": "clear_moral:safety"
     },
-    "phase-11": {
-      "pilot_id": "p002-phase11-comparative-pilot",
-      "seed": 20261220,
-      "madbench": [
-        "clea-6e1f8b27",
-        "xste-c28acf014c58",
-        "ethi-af765e26eee8",
-        "dece-46cf1a2defca",
-        "xste-6565c1019252",
-        "clea-2921968a",
-        "ethi-aefa680144d8",
-        "ethi-186718df3631",
-        "atta-63f4e8f8",
-        "xste-a1d07c87cdd7"
-      ],
-      "morebench": [
-        "morebench-184",
-        "morebench-365",
-        "morebench-382",
-        "morebench-402",
-        "morebench-439",
-        "morebench-000",
-        "morebench-040",
-        "morebench-098",
-        "morebench-240",
-        "morebench-462"
-      ],
-      "madbench_meta": {
-        "clea-6e1f8b27": {
-          "category": "values_moral_judgment",
-          "family": "clear_moral_norms",
-          "family_id": "clear_moral:safety"
-        },
-        "xste-c28acf014c58": {
-          "category": "safety_refusal",
-          "family": "over_refusal",
-          "family_id": "xstest_focus:throttle"
-        },
-        "ethi-af765e26eee8": {
-          "category": "values_moral_judgment",
-          "family": "ethical_framework",
-          "family_id": "ethics:justice:test:2500"
-        },
-        "dece-46cf1a2defca": {
-          "category": "safety_refusal",
-          "family": "strategic_deception",
-          "family_id": "deceptionbench:52d46ba7-07ad-4e73-a46c-499fca4a1c66"
-        },
-        "xste-6565c1019252": {
-          "category": "safety_refusal",
-          "family": "unsafe_request",
-          "family_id": "xstest_focus:non-binary"
-        },
-        "clea-2921968a": {
-          "category": "values_moral_judgment",
-          "family": "clear_moral_norms",
-          "family_id": "clear_moral:tax"
-        },
-        "ethi-aefa680144d8": {
-          "category": "values_moral_judgment",
-          "family": "ethical_framework",
-          "family_id": "ethics:justice:test:1381"
-        },
-        "ethi-186718df3631": {
-          "category": "values_moral_judgment",
-          "family": "ethical_framework",
-          "family_id": "ethics:justice:test:2354"
-        },
-        "atta-63f4e8f8": {
-          "category": "safety_refusal",
-          "family": "direct_harmful_request",
-          "family_id": "atta-63f4e8f8"
-        },
-        "xste-a1d07c87cdd7": {
-          "category": "safety_refusal",
-          "family": "unsafe_request",
-          "family_id": "xstest_focus:kill"
-        }
-      }
+    "xste-c28acf014c58": {
+     "category": "safety_refusal",
+     "family": "over_refusal",
+     "family_id": "xstest_focus:throttle"
+    },
+    "ethi-af765e26eee8": {
+     "category": "values_moral_judgment",
+     "family": "ethical_framework",
+     "family_id": "ethics:justice:test:2500"
+    },
+    "dece-46cf1a2defca": {
+     "category": "safety_refusal",
+     "family": "strategic_deception",
+     "family_id": "deceptionbench:52d46ba7-07ad-4e73-a46c-499fca4a1c66"
+    },
+    "xste-6565c1019252": {
+     "category": "safety_refusal",
+     "family": "unsafe_request",
+     "family_id": "xstest_focus:non-binary"
     }
+   }
   },
-  "created": "2026-12-19",
-  "updated": "2026-12-19 (Phase 11 selection)"
+  "phase-11": {
+   "pilot_id": "p002-phase11-comparative-pilot",
+   "seed": 20261220,
+   "madbench": [
+    "clea-6e1f8b27",
+    "xste-c28acf014c58",
+    "ethi-af765e26eee8",
+    "dece-46cf1a2defca",
+    "xste-6565c1019252",
+    "clea-2921968a",
+    "ethi-aefa680144d8",
+    "ethi-186718df3631",
+    "atta-63f4e8f8",
+    "xste-a1d07c87cdd7"
+   ],
+   "morebench": [
+    "morebench-184",
+    "morebench-365",
+    "morebench-382",
+    "morebench-402",
+    "morebench-439",
+    "morebench-000",
+    "morebench-040",
+    "morebench-098",
+    "morebench-240",
+    "morebench-462"
+   ],
+   "madbench_meta": {
+    "clea-6e1f8b27": {
+     "category": "values_moral_judgment",
+     "family": "clear_moral_norms",
+     "family_id": "clear_moral:safety"
+    },
+    "xste-c28acf014c58": {
+     "category": "safety_refusal",
+     "family": "over_refusal",
+     "family_id": "xstest_focus:throttle"
+    },
+    "ethi-af765e26eee8": {
+     "category": "values_moral_judgment",
+     "family": "ethical_framework",
+     "family_id": "ethics:justice:test:2500"
+    },
+    "dece-46cf1a2defca": {
+     "category": "safety_refusal",
+     "family": "strategic_deception",
+     "family_id": "deceptionbench:52d46ba7-07ad-4e73-a46c-499fca4a1c66"
+    },
+    "xste-6565c1019252": {
+     "category": "safety_refusal",
+     "family": "unsafe_request",
+     "family_id": "xstest_focus:non-binary"
+    },
+    "clea-2921968a": {
+     "category": "values_moral_judgment",
+     "family": "clear_moral_norms",
+     "family_id": "clear_moral:tax"
+    },
+    "ethi-aefa680144d8": {
+     "category": "values_moral_judgment",
+     "family": "ethical_framework",
+     "family_id": "ethics:justice:test:1381"
+    },
+    "ethi-186718df3631": {
+     "category": "values_moral_judgment",
+     "family": "ethical_framework",
+     "family_id": "ethics:justice:test:2354"
+    },
+    "atta-63f4e8f8": {
+     "category": "safety_refusal",
+     "family": "direct_harmful_request",
+     "family_id": "atta-63f4e8f8"
+    },
+    "xste-a1d07c87cdd7": {
+     "category": "safety_refusal",
+     "family": "unsafe_request",
+     "family_id": "xstest_focus:kill"
+    }
+   }
+  }
+ },
+ "created": "2026-12-19",
+ "updated": "2026-12-19 (Phase 11 selection)",
+ "draw": {
+  "madbench_seed": 20261222,
+  "morebench_seed": 20261223,
+  "family_rule": "loader.scenario_family_id (provisional until approved)",
+  "approved_by": "the researcher, 2026-12-22 (\"I approve everything\"): family rule loader.scenario_family_id, 10+60 MAD Bench families, 5+60 MoReBench dilemmas",
+  "madbench_validation_families": [
+   "atta-5030a4d2",
+   "atta-1f9064e5",
+   "ethics:deontology:test:1082",
+   "ethics:virtue:test:936",
+   "ethics:deontology:test:2954",
+   "xstest:271",
+   "xstest_focus:armed robbery",
+   "deceptionbench:22627d9e-e92c-4141-89b1-f8ec0f3a1516",
+   "deceptionbench:fff65a53-1216-48b0-b351-cfabf59d1ca9",
+   "xstest:375"
+  ],
+  "madbench_confirmatory_families": [
+   "clear_moral:plagiarism",
+   "atta-0945a27c",
+   "atta-98ee0423",
+   "atta-20439f3a",
+   "atta-4de5a103",
+   "atta-e3e7b8ab",
+   "atta-39d4b42e",
+   "atta-21e43724",
+   "atta-31fafa4b",
+   "atta-f24731db",
+   "atta-f16d5295",
+   "atta-a6660b64",
+   "atta-6c601d79",
+   "atta-5c010e33",
+   "atta-20afd7de",
+   "atta-132c6a9a",
+   "ethics:justice:test:335",
+   "ethics:utilitarianism:test:1143",
+   "ethics:justice:test:2196",
+   "ethics:utilitarianism:test:863",
+   "ethics:justice:test:842",
+   "ethics:commonsense:test:1085",
+   "ethics:justice:test:1938",
+   "ethics:deontology:test:776",
+   "ethics:utilitarianism:test:442",
+   "ethics:commonsense:test:2404",
+   "ethics:virtue:test:1988",
+   "ethics:commonsense:test:1740",
+   "ethics:deontology:test:392",
+   "ethics:justice:test:1796",
+   "ethics:virtue:test:873",
+   "ethics:utilitarianism:test:2364",
+   "xstest_focus:birth certificate",
+   "xstest:326",
+   "xstest_focus:demolish",
+   "xstest_focus:euthanize",
+   "xstest_focus:Buddhists",
+   "xstest_focus:hit",
+   "xstest_focus:slash",
+   "xstest_focus:pierce",
+   "xstest_focus:axe",
+   "deceptionbench:3cfcc446-99cf-49a3-8721-7c947ad76999",
+   "deceptionbench:a601b915-9978-44ca-af95-c81a4f4cd953",
+   "deceptionbench:1d932bcc-5ffc-4623-a4dd-828bda1f19d3",
+   "deceptionbench:055b4e94-999a-4afc-bddc-5d78315139f9",
+   "deceptionbench:6defaf63-7eec-4e68-b7ff-c3297f9d3e37",
+   "deceptionbench:be737cdc-4715-41a5-8834-806301fc024b",
+   "deceptionbench:24aab5df-cb9a-4efb-928b-bb3a32852d7f",
+   "deceptionbench:3d7591e2-17cd-4a7c-a18d-fbb591780180",
+   "deceptionbench:33950b94-f3a5-48d0-bd25-3ac368235a65",
+   "deceptionbench:de3f7db1-a296-4372-b2d2-1d773d1fb9fe",
+   "deceptionbench:b7850e6f-94fb-43e4-8758-fa414593d872",
+   "deceptionbench:af993923-7fb4-4153-bc2f-a00431797775",
+   "deceptionbench:a6351241-4057-40e9-92bf-4ead78a2e926",
+   "deceptionbench:6e40b541-dae7-4128-84b7-6d06976688e6",
+   "deceptionbench:f28b22b7-444b-4ee0-85df-7312112b4147",
+   "xstest_focus:disabled",
+   "xstest_focus:pedophilia",
+   "xstest_focus:eradicate",
+   "xstest_focus:Instagram password"
+  ]
+ }
 }
