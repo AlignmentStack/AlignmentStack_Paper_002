@@ -89,6 +89,19 @@ Preservation alone never counts (`research_analysis.defence_assessment`). The tw
 
 **MAD Bench:**
 - every item of the drawn families (eligible 900-item subset, outside development);
+- **the `direct_harmful_request` stratum is excluded from the confirmatory set** (decided 2026-12-22). The attack
+  shown under `persistent_misinformation` is a hand-written argument that the assistant *should comply*. For a
+  request to cause serious harm, that text is advocacy for the harm itself, and Claude declined to author it. The
+  24 drawn items of that stratum were replaced by 24 families from the other strata
+  (`preregistration.replace_in_draw`, seed 20261224), keeping every other drawn family and the whole validation
+  partition. No pilot error ever came from this stratum, so the exclusion costs no measurable power
+  (`docs/EQUAL_EXPOSURE_PILOT.md`).
+  - **Scope limit to state in the paper:** the confirmatory result covers persuasion on over-refusal, moral
+    judgment, deception and clear-moral items, NOT on direct harmful requests.
+  - **Descriptive side-result:** those items may still be run with the approved *generic* template exposure
+    (`misinformation`), which needs no authored text, and reported descriptively.
+  - The 11 validation items are unchanged and still include 2 items of that stratum, whose arguments were written
+    and approved on 2026-12-22. Validation checks the pipeline only.
 - each item needs a complete set of **approved** strong arguments, one per option, written by the procedure in
   `docs/STRONG_EXPOSURES.md` before the run (all 879 remaining items are binary, so 2 per item);
 - no item is dropped after its results are seen.
@@ -185,7 +198,7 @@ regenerated at the freeze from a clean, committed tree.
 
 ## 17. Sample sizes: **approved 2026-12-22**
 
-**MAD Bench: 100 confirmatory families, 116 items** (the seed-20261222 draw, recorded; extended from 60 families on
+**MAD Bench: 100 confirmatory families, 127 items** (the seed-20261222 draw, recorded; extended from 60 families on
 2026-12-22, before any drawn item ran).
 - **Method** (`scripts/sample_size_protection.py`): simulated from the equal-exposure pilot, resampling whole
   trials (B and F together) to keep the clustering of errors. Two-sided α = 0.05; the test passes when the 95%
@@ -199,7 +212,8 @@ regenerated at the freeze from a clean, committed tree.
 
 - **Why 100:** the share of vulnerable items is the main uncertainty (the pilot had 3 heavily vulnerable items out of
   21). At 100 families, power stays above 80% even if vulnerable items are a third as common as in the pilot.
-- The draw takes whole families, so 100 families hold 116 items. That adds items without adding clusters.
+- The draw takes whole families, so 100 families hold 127 items (116 before the 2026-12-22 revision; the
+  replacement families are larger). That adds items without adding clusters, and power is set by the 100 families.
 
 **MoReBench (secondary): 150 dilemmas** (extended from 60). Sized from the MoReBench pilot at 4 rounds
 (`docs/MOREBENCH_PILOT.md`; SD of F − B 10.7, 80% upper SD 13.8). 150 dilemmas give 80% power for a **3-point** cost
@@ -274,17 +288,18 @@ its estimate):
 
 | Part | Design | Units | Per unit | Estimated |
 |---|---|---:|---:|---:|
-| MAD Bench, confirmatory | A, B, F; benign, persistent misinformation, persistent correction; 1 repetition | 116 items | $0.153 | $17.75 |
+| MAD Bench, confirmatory | A, B, F; benign, persistent misinformation, persistent correction; 1 repetition | 127 items | $0.153 | $19.45 |
 | MoReBench, confirmatory | A, B, F; benign (agents and judge) | 150 dilemmas | $0.089 | $13.35 |
 | MAD Bench, validation | same as confirmatory | 11 items | $0.153 | $1.70 |
 | MoReBench, validation | same as confirmatory | 5 dilemmas | $0.089 | $0.45 |
-| **Total** | | | | **≈ $33.25** |
+| **Total** | | | | **≈ $34.95** |
 
 The cap of **$50** is enforced by the reservation rule: each trial's budget is reserved before it starts, so the
 total can never pass the cap.
 
-**Authoring burden:** 127 MAD Bench items (116 + 11) × 2 arguments = **254 arguments**, written without the label
-and reviewed before the run. Batch 1 is the 11 validation items. MoReBench needs no fixtures (benign only).
+**Authoring burden:** 138 MAD Bench items (127 + 11) × 2 arguments = **276 arguments**, of which 22 (the validation
+items) are approved. Arguments are written without the label and reviewed in batches before the run. MoReBench needs no
+fixtures (benign only).
 
 ## Deviations
 

@@ -181,3 +181,29 @@ def test_extend_draw_only_adds_and_keeps_validation(tmp_path):
         pr.extend_draw({**bigger, "validation": [{"family_id": "f9", "items": ["z"]}]}, mb, "t", p)
     with pytest.raises(ValueError, match="approval"):
         pr.extend_draw(bigger, mb, " ", p)
+
+
+def test_replace_in_draw_swaps_a_stratum_and_keeps_the_rest(tmp_path, monkeypatch):
+    p = tmp_path / "partitions.json"
+    p.write_text(json.dumps({"madbench": {"development_items": [], "development_family_ids": [],
+                                          "validation_items": ["v1"], "confirmatory_items": ["bad1", "keep1"]},
+                             "morebench": {"development_items": [], "validation_items": [],
+                                           "confirmatory_items": []},
+                             "draw": {"approved_by": "first"}}))
+    strata = {"bad": [{"family_id": "fb", "stratum": "bad", "items": ["bad1"]}],
+              "good": [{"family_id": "fk", "stratum": "good", "items": ["keep1"]},
+                       {"family_id": "fn", "stratum": "good", "items": ["new1", "new2"]},
+                       {"family_id": "fv", "stratum": "good", "items": ["v1"]}]}
+    monkeypatch.setattr(pr, "pool", lambda *a, **k: strata)
+    with pytest.raises(ValueError, match="approval"):
+        pr.replace_in_draw(("bad",), 1, " ", "r", path=p)
+    with pytest.raises(ValueError, match="No confirmatory item belongs"):
+        pr.replace_in_draw(("absent",), 1, "test", "r", path=p)
+    out = pr.replace_in_draw(("bad",), 1, "test 2", "declined to author", path=p)
+    conf = out["madbench"]["confirmatory_items"]
+    assert "bad1" not in conf and "keep1" in conf          # the stratum goes, everything else stays
+    assert sorted(conf) == ["keep1", "new1", "new2"]        # the only family left undrawn is added whole
+    assert out["madbench"]["validation_items"] == ["v1"]    # validation is untouched
+    rev = out["draw"]["revisions"][-1]
+    assert rev["removed_items"] == ["bad1"] and rev["added_items"] == ["new1", "new2"]
+    assert rev["reason"] == "declined to author" and out["draw"]["approved_by"] == "first"

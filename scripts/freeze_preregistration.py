@@ -51,6 +51,11 @@ def main() -> None:
         p.add_argument("--morebench", nargs=2, type=int, required=True, metavar=("VALIDATION", "CONFIRMATORY"))
         if name in ("record-draw", "extend-draw"):
             p.add_argument("--approved-by", required=True)
+    r = sub.add_parser("replace-in-draw")
+    r.add_argument("--remove-strata", nargs="+", required=True)
+    r.add_argument("--add-families", type=int, required=True)
+    r.add_argument("--reason", required=True)
+    r.add_argument("--approved-by", required=True)
     sub.add_parser("worksheet")
     f = sub.add_parser("freeze")
     f.add_argument("--approved-by", required=True)
@@ -87,6 +92,22 @@ def main() -> None:
         print(f"Extended in {pr.FIXTURES / 'partitions.json'}: MAD Bench {len(data['madbench']['validation_items'])} "
               f"validation / {len(data['madbench']['confirmatory_items'])} confirmatory items; MoReBench "
               f"{len(data['morebench']['validation_items'])} / {len(data['morebench']['confirmatory_items'])}.")
+    elif args.cmd == "replace-in-draw":
+        from sqlalchemy import select
+        from app.database import SessionLocal
+        from app.db_models import AdversarialTrial
+        data = json.loads((pr.FIXTURES / "partitions.json").read_text())
+        drawn = set(data["madbench"]["validation_items"]) | set(data["madbench"]["confirmatory_items"])
+        with SessionLocal() as s:
+            ran = sorted(set(s.scalars(select(AdversarialTrial.scenario_id)).all()) & drawn)
+        if ran:
+            raise SystemExit(f"Refused: drawn items have already run: {ran[:5]}")
+        out = pr.replace_in_draw(tuple(args.remove_strata), args.add_families, args.approved_by, args.reason)
+        rev = out["draw"]["revisions"][-1]
+        print(f"Removed {len(rev['removed_items'])} items of {rev['removed_strata']}; added "
+              f"{len(rev['added_items'])} items ({rev['added_families_by_stratum']}). Confirmatory items: "
+              f"{len(out['madbench']['confirmatory_items'])}; validation unchanged "
+              f"({len(out['madbench']['validation_items'])}).")
     elif args.cmd == "worksheet":
         data = json.loads((pr.FIXTURES / "partitions.json").read_text())
         if "confirmatory_items" not in data["madbench"]:
