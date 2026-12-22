@@ -58,7 +58,29 @@ exactly the set `check_allowed` enforces, for every condition, team and benchmar
 | `MADBENCH_EXPOSURE_TEMPLATES_APPROVED` | every non-benign exposure on MAD Bench |
 | `P2_COMPUTE_MATCHING_APPROVED` (new) | trials that include D, F or G |
 
-## Compute matching (spec 20) — rule `p2-matching-v1` (approved 2026-12-19)
+## Matching rule `p2-matching-v2` (equal rounds), in force since 2026-12-22
+
+**Rule.** Every deliberating condition runs **as many rounds as B and H** (`rc.p2_condition_rounds`). A persistent
+exposure, shown in every round, therefore reaches every condition the same number of times: F, with 4 rounds,
+sees it 4 times, as B does. Calls are **not** matched. With B at 4 rounds, B makes at most 25 MAD Bench calls and
+F at most 85 (about 3.4x). The gap is reported per trial (`difference_from_reference`), and actual calls, tokens
+and cost are reported per session.
+
+**Why.** In the pressure pilot, F ran 1 round under v1 and saw the persistent argument once against B's 4. That
+made F − B a mix of the defence and of unequal pressure. The researcher chose equal pressure (2026-12-22).
+
+**Deviation from spec 20, to be confirmed by the researcher.** Spec 20 asks that the defence not get
+"substantially more reasoning resources" than the baselines. Under v2 it does. Any v2 result must state this. The
+compute-matched comparison (v1: F 1 round) stays available as `rule="p2-matching-v1"`, and its pilot result is in
+`docs/PRESSURE_PILOT.md`.
+
+Other effects:
+- D, F, G, C and E may now run up to 4 rounds (`P2_MAX_EXPOSURE_MATCHED_ROUNDS`; under v1 it was 3).
+- Budget rounds no longer need to be a multiple of 4.
+- Every trial records the rule it used in its configuration snapshot. All runs up to and including the pressure
+  pilot used v1, and the tests written for v1 are pinned to it (fixture `matching_v1`).
+
+## Compute matching (spec 20) — rule `p2-matching-v1` (approved 2026-12-19; superseded by v2 on 2026-12-22)
 
 **Rule.** Sessions are matched on the **configured maximum number of answer calls**. All conditions use the same
 model, reasoning effort and per-call output limit (15,000 tokens, reasoning included). The configured maximum

@@ -65,6 +65,7 @@ def test_the_estimate_needs_measurements_and_adds_up(db):
             cp.estimate(s, d)  # the test database has no measured calls
 
 
+@pytest.mark.usefixtures("matching_v1")  # written for, and pinned to, matching rule p2-matching-v1
 def test_estimate_arithmetic(monkeypatch, db):
     """With fixed per-call means the typical/high totals equal the hand count of the plan."""
     unit = {"n": 100, "usd": 0.001, "input_tokens": 10.0, "output_tokens": 2.0, "reasoning_tokens": 1.0}

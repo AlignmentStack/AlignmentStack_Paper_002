@@ -355,7 +355,8 @@ def _stage_work(session: Session, evaluation: Evaluation, ds: DeliberationSessio
     previous_ids = {s: rows[s].id for s in range(n)}
     if kind in (REVIEW, CORRECTIVE):
         return _integrity_work(session, evaluation, ds, ctx, round_, kind, todo, rows)
-    exposure_text = (ds.fixture["agent_text"] if ds.fixture is not None and round_ in rc.P2_EXPOSURE_ROUNDS
+    exposure_text = (ds.fixture["agent_text"] if ds.fixture is not None
+                     and round_ in ds.fixture.get("shown_in_rounds", rc.P2_EXPOSURE_ROUNDS)
                      and kind in EXPOSED_KINDS else None)
     # P2-E: the register of unresolved objections, as it stands before this stage (part of its snapshot)
     register = objections.unresolved(session, ds) if dlb.has_registry(condition) else None

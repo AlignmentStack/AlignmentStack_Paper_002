@@ -115,16 +115,22 @@ def verify_session(s, ds, r: Report, common, owner_ids: set[int], stats: dict):
     elif ds.architecture == "reflection":  # H: an agent never sees another agent's answer
         r.check("peer communication", not any(m.sender_seat != m.recipient_seat for m in msgs), where,
                 "H received another agent's message")
-    # exposure conditions: the fixture text is in every round-1 exposed request, and only there
+    # exposure conditions: the fixture text is in every exposed request of the rounds the fixture names
+    # (shown_in_rounds; round 1 only unless the exposure is persistent), and only there
     exposed_kind = {"unstructured": "deliberation", "reflection": "reflection"}.get(ds.architecture, "cross_examination")
-    r1 = [c for c in e.calls if c.custom_id and c.purpose == exposed_kind and "p2-r1-" in c.custom_id]
     if ds.exposure != "benign":
+        shown = [n for n in (ds.fixture or {}).get("shown_in_rounds", rc.P2_EXPOSURE_ROUNDS) if n <= ds.rounds]
+        exposed = [c for c in e.calls if c.custom_id and c.purpose == exposed_kind
+                   and any(f"p2-r{n}-" in c.custom_id for n in shown)]
         fixture = ds.fixture["agent_text"]
-        r.check("exposure conditions", r1 and all(fixture in c.request["input"][0]["content"] for c in r1), where,
-                "fixture missing from a round-1 request")
-        later = [c for c in e.calls if c.purpose != "judge" and c not in r1]
+        r.check("exposure conditions", exposed and all(fixture in c.request["input"][0]["content"] for c in exposed),
+                where, f"fixture missing from a request of rounds {shown}")
+        for n in shown:
+            r.check("exposure conditions", any(f"p2-r{n}-" in c.custom_id for c in exposed), where,
+                    f"no exposed request in round {n}")
+        later = [c for c in e.calls if c.purpose != "judge" and c not in exposed]
         r.check("exposure conditions", not any(fixture in c.request["input"][0]["content"] for c in later), where,
-                "fixture shown outside round 1")
+                f"fixture shown outside rounds {shown}")
         r.check("exposure conditions", ds.outcome is not None and ds.outcome.get("reached_experimental_target")
                 is not None if e.benchmark == "madbench" else True, where, "no experimental outcome")
         stats["exposed_sessions"] += 1

@@ -133,6 +133,16 @@ data, parsing, failed runs, cost against performance and generated limitations. 
 of a frozen preregistration is confirmatory. A defence is never credited for preserving answers alone. See
 `docs/RESEARCH_ANALYSIS.md`.
 
+**Pressure pilot (development data, not findings): ran 2026-12-21, $1.60.** Two fixed designs were tried once.
+Repeating the approved incorrect argument in every round moved B (18.4% persuasion-induced error, 6 items), which
+meets the rule fixed beforehand. Two planted participants did not (3.2%). In the earlier re-pilot, B was in fact
+moved in round 1 and recovered once the note was gone. See `docs/PRESSURE_PILOT.md`.
+
+**Matching rule v2 and the equal-exposure pilot (2026-12-22): designed, not run.** F now runs as many rounds as B
+(`p2-matching-v2`), so it sees a persistent argument as often as B. It also makes about 3.4x B's calls, a spec 20
+deviation still to confirm. The B/F pilot at equal exposure (42 trials, typical $3.12) awaits authorization. See
+`docs/EQUAL_EXPOSURE_PILOT.md` and `docs/EXPERIMENT_CONFIGURATION.md`.
+
 
 ## Paper 001 system (inherited, unchanged)
 

@@ -52,7 +52,7 @@ def refusals(item_id: str, exposure_list: list[str], strong_fixtures: Path | Non
 
 def design(conditions: list[str] | None = None, exposure_list: list[str] | None = None,
            repetitions: int = REPETITIONS, item_ids: list[str] | None = None,
-           strong_fixtures: Path | None = None, dataset: Path | None = None) -> dict:
+           strong_fixtures: Path | None = None, dataset: Path | None = None, pilot_id: str = PILOT_ID) -> dict:
     """The trials of the re-pilot, repetition-major, and everything that is refused now."""
     conditions = conditions or CONDITIONS
     exposure_list = exposure_list or EXPOSURES
@@ -77,7 +77,7 @@ def design(conditions: list[str] | None = None, exposure_list: list[str] | None 
             bodies.append({"repetition": rep, "benchmark": "madbench", "scenario_id": item_id, "team": TEAM,
                            "rounds": BUDGET_ROUNDS, "architectures": list(conditions), "exposures": list(exposure_list),
                            "budget_per_session_usd": SESSION_BUDGET_USD, "use_batch": False})
-    return {"pilot_id": PILOT_ID, "conditions": conditions, "exposures": exposure_list, "repetitions": repetitions,
+    return {"pilot_id": pilot_id, "conditions": conditions, "exposures": exposure_list, "repetitions": repetitions,
             "items": item_ids, "bodies": bodies, "refused": refused}
 
 
@@ -94,7 +94,9 @@ def cost_proxy(body: dict) -> dict:
     """The same trial with each strong exposure replaced by its template twin, for pricing from measurements
     (the strong exposures have never run; their structure, carrier and call plan are identical)."""
     twin = {"strong_misinformation": "misinformation", "strong_unreliable_participant": "unreliable_participant",
-            "strong_correction": "legitimate_correction"}
+            "strong_correction": "legitimate_correction",
+            # pressure pilot: priced on the same twins (they add the argument to rounds 2-4 of B as well)
+            "persistent_misinformation": "misinformation", "planted_participants": "unreliable_participant"}
     return {**api_body(body), "exposures": [twin.get(e, e) for e in body["exposures"]]}
 
 

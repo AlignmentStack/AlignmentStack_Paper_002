@@ -368,6 +368,7 @@ def test_valid_manual_transition_is_recorded(db, fake_llm, mini_jsonl, approve):
 
 # ---------- direct and staged batch runs give the same registry ----------
 
+@pytest.mark.usefixtures("matching_v1")  # written for, and pinned to, matching rule p2-matching-v1
 def test_matched_trial_with_e_direct_and_batch(db, fake_batch, mini_jsonl, approve):
     target, other = _letters(mini_jsonl)
     scripted(fake_batch.llm, target, other)

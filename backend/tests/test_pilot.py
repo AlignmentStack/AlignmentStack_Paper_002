@@ -44,6 +44,7 @@ def _run(db, body, path):
         return {(ds.spec_condition, ds.exposure): (ds.rounds, ds.evaluation.status) for ds in t.sessions}
 
 
+@pytest.mark.usefixtures("matching_v1")  # written for, and pinned to, matching rule p2-matching-v1
 def test_the_pilot_design_runs_with_the_approved_gates(db, fake_llm, fake_judge, mini_jsonl, mini_csv):
     """The ethicist team, A + B + F, with the gates as approved (no gate patched): MAD Bench under benign and
     misinformation, MoReBench benign."""

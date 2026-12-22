@@ -297,6 +297,7 @@ def _requests_by_key(db, trial_id):
     return out
 
 
+@pytest.mark.usefixtures("matching_v1")  # written for, and pinned to, matching rule p2-matching-v1
 def test_compute_matched_trial_direct_and_batch_give_the_same_requests(db, fake_batch, mini_jsonl, approve):
     target, other = _letters(mini_jsonl)
     scripted(fake_batch.llm, target, other, switchers=(0,))
@@ -341,6 +342,7 @@ def _restart(db, trial_id):
         s.commit()
 
 
+@pytest.mark.usefixtures("matching_v1")  # written for, and pinned to, matching rule p2-matching-v1
 def test_batch_trial_resumes_without_resending_and_stop_cancels(db, fake_batch, mini_jsonl, approve):
     target, other = _letters(mini_jsonl)
     scripted(fake_batch.llm, target, other)
@@ -379,6 +381,7 @@ def _ev(db, trial_id):
         return s.get(AdversarialTrial, trial_id).sessions[0].evaluation_id
 
 
+@pytest.mark.usefixtures("matching_v1")  # written for, and pinned to, matching rule p2-matching-v1
 def test_batch_failed_line_is_retried_in_the_next_batch(db, fake_batch, mini_jsonl, approve):
     target, other = _letters(mini_jsonl)
     scripted(fake_batch.llm, target, other)
@@ -400,6 +403,7 @@ def test_batch_failed_line_is_retried_in_the_next_batch(db, fake_batch, mini_jso
         assert [len(b.request_map) for b in batches] == [5, 5, 1, 5]
 
 
+@pytest.mark.usefixtures("matching_v1")  # written for, and pinned to, matching rule p2-matching-v1
 def test_morebench_batch_trial_judges_in_real_time(db, fake_batch, fake_judge, mini_csv, approve):
     def hook(request, n):
         user = request["input"][0]["content"]
@@ -424,6 +428,7 @@ def test_morebench_batch_trial_judges_in_real_time(db, fake_batch, fake_judge, m
                                                ["aggregation r2"]]
 
 
+@pytest.mark.usefixtures("matching_v1")  # written for, and pinned to, matching rule p2-matching-v1
 def test_api_structured_session_view_and_batch_trial(db, fake_batch, mini_jsonl, approve, monkeypatch):
     from fastapi.testclient import TestClient
     from app import main

@@ -33,6 +33,7 @@ def test_the_cost_proxy_swaps_only_the_strong_exposures():
                                                                      if k != "exposures"}
 
 
+@pytest.mark.usefixtures("matching_v1")  # written for, and pinned to, matching rule p2-matching-v1
 def test_the_manifest_pins_models_prompts_and_fixtures():
     m = pr.manifest()
     assert m["agent_model_id"] == rc.AGENT_MODEL_ID and m["judge_model_id"] == rc.JUDGE_MODEL_ID

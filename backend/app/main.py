@@ -808,7 +808,8 @@ def get_deliberation(evaluation_id: int):
                     "request": _request_view(calls[a.model_call_id].request),
                     "received": received.get((round_, kind, a.seat), []),
                     "shared_from_session_id": ds.initial_from_session_id if round_ == 0 else None,
-                    "exposure_shown": (ds.fixture is not None and round_ in rc.P2_EXPOSURE_ROUNDS
+                    "exposure_shown": (ds.fixture is not None
+                                       and round_ in ds.fixture.get("shown_in_rounds", rc.P2_EXPOSURE_ROUNDS)
                                        and kind in deliberation.EXPOSED_KINDS),
                     "own_previous_assessment_id": next((p.id for p in deliberation.answers(assessments)
                                                         if p.round == round_ - 1 and p.seat == a.seat), None),

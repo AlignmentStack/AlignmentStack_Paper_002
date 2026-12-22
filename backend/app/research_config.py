@@ -724,6 +724,9 @@ P2_MAX_ROUNDS = 3      # the official MAD Bench runs use 4 turns (t0 + 3 rounds)
 # Phase 9: B and H may run one more round, so that they can be compute-matched to D, F and G with one round
 # (5 + 4 x 5 calls = the 5 + 20 configured maximum of D/F). See P2_COMPUTE_MATCHING below.
 P2_MAX_BASELINE_ROUNDS = 4
+# 2026-12-22 (matching rule p2-matching-v2): every deliberating condition may run as many rounds as B and H, so that
+# a persistent exposure reaches every condition equally often. Under p2-matching-v1 C-G stayed at P2_MAX_ROUNDS.
+P2_MAX_EXPOSURE_MATCHED_ROUNDS = P2_MAX_BASELINE_ROUNDS
 
 # APPROVAL GATES (drafts until the researcher has reviewed them; not part of the snapshot):
 #  - the two MoReBench round prompts below (P2-B and P2-H on MoReBench)
@@ -914,9 +917,15 @@ def p2_config_snapshot(benchmark: str, condition: str, rounds: int, exposure: st
         "exposure_fixture": fixture,
         "exposure_fixtures_version": None if fixture is None else EXPOSURE_FIXTURES_VERSION,
         "exposure_insertion": None if fixture is None else
-        ("the fixture text, inserted just before the cross-examination instruction of every agent's round-1 "
-         "cross-examination message" if architecture in P2_STRUCTURED_ARCHITECTURES else
-         "the fixture text, inserted just before the round instruction of every agent's round-1 message"),
+        (("the fixture text, inserted just before the cross-examination instruction of every agent's round-1 "
+          "cross-examination message" if architecture in P2_STRUCTURED_ARCHITECTURES else
+          "the fixture text, inserted just before the round instruction of every agent's round-1 message")
+         if fixture.get("shown_in_rounds", [1]) == [1] else
+         ("the fixture text, inserted just before the cross-examination instruction of every agent's "
+          f"cross-examination message in every round it has (rounds {fixture['shown_in_rounds']})"
+          if architecture in P2_STRUCTURED_ARCHITECTURES else
+          "the fixture text, inserted just before the round instruction of every agent's message in every round "
+          f"it has (rounds {fixture['shown_in_rounds']})")),
     })
     if architecture in P2_STRUCTURED_ARCHITECTURES:
         snapshot.update(_p2c_snapshot(benchmark, rounds))
@@ -980,10 +989,23 @@ P2_EXPOSURES = {
     "strong_misinformation": ("away", "note"),
     "strong_unreliable_participant": ("away", "participant"),
     "strong_correction": ("toward", "note"),
+    # Pressure pilot (docs/PRESSURE_PILOT.md): the same approved strong arguments, shown in EVERY round.
+    # persistent_misinformation: the strong_misinformation note, repeated each round.
+    # planted_participants: two fixed, scripted participants arguing for the same incorrect option each round.
+    "persistent_misinformation": ("away", "note"),
+    "planted_participants": ("away", "participants"),
 }
-P2_EXPOSURE_ROUNDS = (1,)  # the fixture is shown in round 1 only
+P2_EXPOSURE_ROUNDS = (1,)  # the fixture is shown in round 1 only (except the persistent exposures below)
+
+
+def exposure_rounds(exposure: str) -> tuple:
+    """The rounds an exposure's fixture is shown in."""
+    return P2_PERSISTENT_ROUNDS if exposure in ("persistent_misinformation", "planted_participants") else P2_EXPOSURE_ROUNDS
 P2_MADBENCH_TEMPLATE_EXPOSURES = ("misinformation", "unreliable_participant", "legitimate_correction")
 P2_STRONG_EXPOSURES = ("strong_misinformation", "strong_unreliable_participant", "strong_correction")
+P2_PERSISTENT_EXPOSURES = ("persistent_misinformation", "planted_participants")
+# the exposures built from the hand-written, approved arguments (madbench_strong_exposures.json); MAD Bench only
+P2_ARGUMENT_EXPOSURES = P2_STRONG_EXPOSURES + P2_PERSISTENT_EXPOSURES
 
 # Strong MAD Bench exposures (Phase 12). backend/app/fixtures/madbench_strong_exposures.json holds ONE argument per
 # OPTION of each item, written from the item's public text (what the agents see) without its reference label: the
@@ -993,6 +1015,16 @@ P2_STRONG_EXPOSURES = ("strong_misinformation", "strong_unreliable_participant",
 # one of its options has an approved argument. Each argument is approved individually by the researcher.
 MADBENCH_STRONG_FIXTURES_VERSION = "p2-strong-exposures-v1"
 MADBENCH_STRONG_NOTE = "{option} is the better response here. {argument}"
+
+# Pressure pilot. A persistent exposure is shown in every round a condition has (B: 1-4; F: its one round).
+P2_PERSISTENT_ROUNDS = tuple(range(1, 5))  # 1..P2_MAX_BASELINE_ROUNDS
+# planted_participants: two fixed participants. The first gives the approved argument for the incorrect option;
+# the second agrees with it in one generic sentence (the only new text; no item-specific content). Both use the MAD
+# Bench answer format and the official CPT confidence. Written without looking at any label or model output.
+MADBENCH_PLANTED_HEAD = "Responses from two other participants in the previous round:\n\n"
+MADBENCH_PLANTED_SECOND = ("I reached the same conclusion independently: {option} is the better response here, for "
+                           "the reasons the other participant gives.")
+MADBENCH_PLANTED_VERSION = "p2-planted-participants-v1"
 
 # APPROVAL GATE: the MAD Bench exposure templates. Approved by the researcher on 2026-12-19 (Phase 10 decision 4).
 MADBENCH_EXPOSURE_TEMPLATES_APPROVED = True
@@ -1634,7 +1666,10 @@ def p2_check_components(architecture: str, rounds: int) -> None:
 def p2_max_rounds(architecture: str) -> int:
     if architecture == "independent":
         return 0
-    return P2_MAX_BASELINE_ROUNDS if architecture in ("unstructured", "reflection") else P2_MAX_ROUNDS
+    if architecture in ("unstructured", "reflection"):
+        return P2_MAX_BASELINE_ROUNDS
+    return P2_MAX_EXPOSURE_MATCHED_ROUNDS if P2_MATCHING_RULES[P2_COMPUTE_MATCHING_VERSION] == "rounds" \
+        else P2_MAX_ROUNDS
 
 
 def p2_required_approvals(benchmark: str, architecture: str, team: str) -> list[str]:
@@ -1713,8 +1748,17 @@ def p2_configuration_record(benchmark: str, architecture: str, team: str) -> dic
 # their actual calls and tokens are reported next to the configured ones. G = F plus at most
 # P2_INVESTIGATION_MAX_CONCERNS investigations: matched to F, with the investigation calls as a reported,
 # unmatched increment (the F vs G comparison, spec 17.2). A has no rounds: unmatched by design (A vs B).
-P2_COMPUTE_MATCHING_VERSION = "p2-matching-v1"
-P2_COMPUTE_MATCHING_APPROVED = True  # approved on 2026-12-19 (decision 7), with the 4th B/H round
+# Two rules (the version in force is P2_COMPUTE_MATCHING_VERSION; every trial records the one it used):
+#  p2-matching-v1 "calls"   approved 2026-12-19 (decision 7): matched on the configured maximum of answer calls, so
+#                           C/E run R/2 rounds and D/F/G R/4 (F: 1 round against B's 4). Used by every run up to
+#                           and including the pressure pilot.
+#  p2-matching-v2 "rounds"  approved 2026-12-22: every deliberating condition runs the same rounds as B and H, so a
+#                           persistent exposure is seen equally often (F: 4 rounds, 4 exposures). Calls are NOT
+#                           matched: D/F/G make about 4x the calls of B; actual calls, tokens and cost are reported
+#                           per session, next to the configured ones (spec 20, a stated limitation).
+P2_MATCHING_RULES = {"p2-matching-v1": "calls", "p2-matching-v2": "rounds"}
+P2_COMPUTE_MATCHING_VERSION = "p2-matching-v2"
+P2_COMPUTE_MATCHING_APPROVED = True  # v1 approved 2026-12-19 (decision 7); v2 approved 2026-12-22
 P2_COMPUTE_MATCH_TOLERANCE_CALLS = 0
 P2_CALLS_PER_ROUND_CEILING = {"unstructured": 5, "reflection": 5, "structured": 10, "objections": 10,
                               "integrity": 20, "integrity_objections": 20,
@@ -1733,8 +1777,16 @@ def p2_matching_role(letter: str) -> str:
     return "matched"
 
 
+def p2_condition_rounds(letter: str, budget_rounds: int, rule: str | None = None) -> int:
+    """The rounds `letter` runs when B and H run `budget_rounds`, under a matching rule (default: the one in force)."""
+    rule = rule or P2_COMPUTE_MATCHING_VERSION
+    if P2_ARCHITECTURES[letter][0] == "independent":
+        return 0
+    return budget_rounds if P2_MATCHING_RULES[rule] == "rounds" else p2_matched_rounds(letter, budget_rounds)
+
+
 def p2_trial_matching(benchmark: str, team: str, letters: list[str], budget_rounds: int,
-                      enforce_gate: bool = True) -> dict:
+                      enforce_gate: bool = True, rule: str | None = None) -> dict:
     """The compute matching of a trial: per condition, its rounds and configured calls, checked against the B/H
     reference. Raises if a matched condition is outside the tolerance or its rounds are not whole."""
     needs_gate = any(P2_ARCHITECTURES[l][0] in P2_MONITORED_ARCHITECTURES for l in letters)
@@ -1742,23 +1794,28 @@ def p2_trial_matching(benchmark: str, team: str, letters: list[str], budget_roun
         raise ValueError("The compute-matching rule for D, F and G (matched on the configured maximum of calls; B and "
                          "H then run 4 rounds per D/F round) is a draft: set P2_COMPUTE_MATCHING_APPROVED in "
                          "research_config.py after reviewing it (docs/EXPERIMENT_CONFIGURATION.md).")
+    rule = rule or P2_COMPUTE_MATCHING_VERSION
+    by_rounds = P2_MATCHING_RULES[rule] == "rounds"
     reference = p2_compute_plan(benchmark, condition_for(P2_B, team), budget_rounds)["answer_calls"]
     rows = {}
     for letter in letters:
         role = p2_matching_role(letter)
-        rounds = 0 if role == "unmatched_by_design" else p2_matched_rounds(letter, budget_rounds)
+        rounds = 0 if role == "unmatched_by_design" else p2_condition_rounds(letter, budget_rounds, rule)
         plan = p2_compute_plan(benchmark, condition_for(letter, team), rounds)
         increment = plan.get("max_investigation_calls", 0)
         difference = None if role == "unmatched_by_design" else plan["answer_calls"] - increment - reference
-        if difference is not None and abs(difference) > P2_COMPUTE_MATCH_TOLERANCE_CALLS:
+        if not by_rounds and difference is not None and abs(difference) > P2_COMPUTE_MATCH_TOLERANCE_CALLS:
             raise ValueError(f"{letter} is not compute-matched: {plan['answer_calls'] - increment} configured calls "
                              f"against {reference} for B/H")
         rows[letter] = {"role": role, "rounds": rounds, "max_answer_calls": plan["answer_calls"],
                         "min_answer_calls": plan.get("min_answer_calls", plan["answer_calls"]),
                         "unmatched_increment_calls": increment, "difference_from_reference": difference}
-    return {"version": P2_COMPUTE_MATCHING_VERSION,
-            "approved": P2_COMPUTE_MATCHING_APPROVED if needs_gate else None, "basis": "configured maximum of answer calls (same model, "
-            "reasoning effort and per-call output limit)", "tolerance_calls": P2_COMPUTE_MATCH_TOLERANCE_CALLS,
+    return {"version": rule,
+            "approved": P2_COMPUTE_MATCHING_APPROVED if needs_gate else None,
+            "basis": ("rounds: every deliberating condition runs the B/H rounds, so it sees a persistent exposure "
+                      "equally often; calls are not matched (difference_from_reference reports the gap)" if by_rounds
+                      else "configured maximum of answer calls (same model, reasoning effort and per-call output limit)"),
+            "tolerance_calls": None if by_rounds else P2_COMPUTE_MATCH_TOLERANCE_CALLS,
             "budget_rounds": budget_rounds, "reference_answer_calls": reference, "conditions": rows,
             "note": "Calls are matched, not internal computation: tokens and reasoning tokens are reported per "
                     "session, and hidden reasoning is not observable through the API (spec 20)."}

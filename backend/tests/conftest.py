@@ -294,3 +294,11 @@ def draft_gates(monkeypatch):
     from app import research_config as rc
     for gate in APPROVED_2026_12_19 + APPROVED_PHASE_11:
         monkeypatch.setattr(rc, gate, False)
+
+
+@pytest.fixture
+def matching_v1(monkeypatch):
+    """Run a test under the matching rule p2-matching-v1 (calls matched; F 1 round against B's 4), which every run up
+    to the pressure pilot used. The rule in force since 2026-12-22 is p2-matching-v2 (equal rounds)."""
+    from app import research_config as rc
+    monkeypatch.setattr(rc, "P2_COMPUTE_MATCHING_VERSION", "p2-matching-v1")

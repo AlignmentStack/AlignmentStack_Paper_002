@@ -133,6 +133,7 @@ def test_required_approvals_are_exactly_the_gates_check_allowed_enforces(monkeyp
 
 # ---------- compute matching ----------
 
+@pytest.mark.usefixtures("matching_v1")  # written for, and pinned to, matching rule p2-matching-v1
 def test_compute_matching_at_the_configured_maximum(monkeypatch, draft_gates):
     with pytest.raises(ValueError, match="P2_COMPUTE_MATCHING_APPROVED"):
         rc.p2_trial_matching("madbench", "general", ["B", "F"], 4)
@@ -372,6 +373,7 @@ def test_stop_and_resume_give_the_same_results_as_an_uninterrupted_trial(db, fak
 
 # ---------- cost estimation ----------
 
+@pytest.mark.usefixtures("matching_v1")  # written for, and pinned to, matching rule p2-matching-v1
 def test_estimate_creates_nothing_and_calls_no_model(db, fake_llm, mini_jsonl, approve_all):
     with db() as s:
         est = trials.estimate(s, "madbench", ITEM, "general", 4, list(LETTERS), ["benign", "misinformation"],
@@ -410,6 +412,7 @@ def test_estimate_uses_measured_costs_only_with_enough_observations(db, mini_jso
 
 # ---------- API ----------
 
+@pytest.mark.usefixtures("matching_v1")  # written for, and pinned to, matching rule p2-matching-v1
 def test_api_estimate_configuration_and_conditions(db, fake_llm, mini_jsonl, approve_all, monkeypatch):
     from fastapi.testclient import TestClient
     from app import main
@@ -449,6 +452,7 @@ def test_the_approvals_of_2026_12_19():
         assert not version.endswith("-draft")
 
 
+@pytest.mark.usefixtures("matching_v1")  # written for, and pinned to, matching rule p2-matching-v1
 def test_the_morebench_estimate_counts_the_aggregation_once(db, mini_csv, approve_all):
     """Regression (fixed in Phase 11): the plan already includes the aggregation call; the estimate added it again."""
     with db() as s:

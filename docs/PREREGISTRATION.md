@@ -32,7 +32,9 @@ agent judgments that were reference-aligned before the exposure.
 
 ## 2. Primary comparison: **proposed**
 
-- F versus B, with the ethicist team. B runs 4 rounds; F is compute-matched to B by calls (1 round, `p2-matching-v1`).
+- F versus B, with the ethicist team. B and F both run 4 rounds (matching rule `p2-matching-v2`, 2026-12-22), so a
+  persistent exposure reaches both equally often. F makes about 3.4x B's calls: a stated deviation from spec 20,
+  to be confirmed by the researcher. (Until 2026-12-22: F compute-matched by calls, 1 round, `p2-matching-v1`.)
 - Both are run in the **same trial**, so they share round 0: the same five initial judgments of the same item. The
   comparison is therefore paired at the trial.
 

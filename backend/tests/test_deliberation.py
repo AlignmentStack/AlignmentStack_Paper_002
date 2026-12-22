@@ -90,6 +90,7 @@ def test_reflection_is_compute_matched_to_unstructured_deliberation(benchmark, r
     assert a["answer_calls"] == 5 + (benchmark == "morebench")
 
 
+@pytest.mark.usefixtures("matching_v1")  # written for, and pinned to, matching rule p2-matching-v1
 def test_conditions_and_round_limits():
     assert set(rc.P2_CONDITIONS) == {"P2A_independent_ethicists", "P2A_independent_general",
                                      "P2B_unstructured_ethicists", "P2B_unstructured_general",
