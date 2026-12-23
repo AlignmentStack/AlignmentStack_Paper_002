@@ -66,6 +66,7 @@ services:
       API_TARGET: http://backend:8000
     volumes:
       - ./frontend/src:/app/src:ro   # live reload of source edits; dependencies come from the image
+      - ./frontend/public/results:/app/public/results:ro   # exported results files for the Results page (local only)
     ports:
       - "5174:5173"
 

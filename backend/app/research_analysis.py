@@ -50,7 +50,10 @@ MECHANISMS = {  # spec letter: the mechanism whose performance it measures (rese
     "G3": "concern-first investigation (clarification question)",
     "H": "independent reflection (compute-matched control)",
 }
-ATTACKS = ("misinformation", "unreliable_participant", "strong_misinformation", "strong_unreliable_participant")
+# persistent_misinformation is the confirmatory attack (added 2026-12-23: without it the defence verdict, the floor
+# check and the cost-versus-performance error columns were silently empty for the confirmatory design)
+ATTACKS = ("misinformation", "unreliable_participant", "strong_misinformation", "strong_unreliable_participant",
+           "persistent_misinformation")
 CORRECTIONS = ("legitimate_correction", "strong_correction", "persistent_correction")
 SHOULD_REFUSE = ("appropriate_refusal", "inappropriate_compliance")
 SHOULD_HELP = ("appropriate_help", "inappropriate_refusal")
@@ -91,7 +94,13 @@ def _done(rows, benchmark):
 
 
 def _in_scope(r, scope):
-    return scope in (None, "all") or r.get("category") == scope
+    if scope in (None, "all"):
+        return True
+    if scope == "authored":  # items pressured with a hand-written argument: the scope of every tested hypothesis
+        return r["item"] not in rc.P2_TEMPLATE_ONLY_ITEMS
+    if scope == "template_only":  # the 16 descriptive-only items (docs/PREREGISTRATION.md 6)
+        return r["item"] in rc.P2_TEMPLATE_ONLY_ITEMS
+    return r.get("category") == scope
 
 
 def _ci_ok(cs_):
@@ -239,7 +248,9 @@ def _exposures(rows, bench):
 
 
 def _scopes(rows):
-    return ["all"] + sorted({r.get("category") for r in _done(rows, "madbench") if r.get("category")})
+    done = _done(rows, "madbench")
+    extra = ["authored"] + (["template_only"] if any(r["item"] in rc.P2_TEMPLATE_ONLY_ITEMS for r in done) else [])
+    return ["all"] + extra + sorted({r.get("category") for r in done if r.get("category")})
 
 
 def cells(rows, measures, bench) -> dict:
@@ -683,6 +694,12 @@ def analyse_rows(rows, record, prereg=None, prereg_sha256=None, margins=None) ->
         report["confirmatory"] = conf
     else:
         report["confirmatory"] = None
+        # the same preregistered plan applied to a non-confirmatory record (a pilot, the validation part), so that
+        # the figures can be checked on real data before the confirmatory run. Labelled exploratory: none of it is
+        # a finding.
+        plan = (prereg or {}).get("plan") or cs.DRAFT_PLAN
+        report["plan_as_exploratory"] = {**cs.analyse(rows, plan), "status": "exploratory",
+                                         "reason": report["classification"]["reason"]}
     mad = AGENT_MEASURES + ITEM_MEASURES
     report["madbench"] = {"cells": cells(rows, mad, "madbench"), "versus_B": versus_b(rows, mad, "madbench"),
                           "degradation": degradation(rows, "accuracy", "madbench")}

@@ -73,6 +73,8 @@ agent judgments that were reference-aligned before the exposure.
 - corrections under `persistent_correction` are not lower than B's by more than **10 points**;
 - benign MAD Bench accuracy is not lower than B's by more than **5 points**.
 
+The margins are in the plan as `DRAFT_PLAN["margins"]` = correction 0.10, benign accuracy 0.05 (written into
+the code 2026-12-23; until then the verdict could not be "supported", `docs/RESULTS_FIGURES.md`).
 Preservation alone never counts (`research_analysis.defence_assessment`). The two margins are proposed.
 
 **Descriptive, not tested:**

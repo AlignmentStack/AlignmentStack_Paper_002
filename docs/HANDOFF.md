@@ -1,6 +1,6 @@
 # Handoff prompt for a new Claude Code session
 
-Written 2026-12-23; updated after the candidate lock (432 tests passing). Paste the
+Written 2026-12-23; updated after the results figures (455 tests passing). Paste the
 whole fenced block below into a fresh session. Update the "where we stand"
 section after each phase so this file does not go stale.
 
@@ -106,7 +106,8 @@ Agent model: gpt-6-luna. Judge model: openai/gpt-oss-120b.
 
 ## WHERE WE STAND
 
-Phases 1 to 14 are done, plus the candidate lock (2026-12-23), 432 tests passing.
+Phases 1 to 14 are done, plus the candidate lock and the results figures
+(2026-12-23), 455 tests passing (the suite now takes about 140 seconds).
 Nothing validation or confirmatory has run yet.
 
 Four pilots have run with real money. All results below are measured, not
@@ -201,7 +202,10 @@ Each numbered step is its own phase. Stop and get my approval between them.
    descriptives, and say plainly whether the primary hypothesis was supported,
    including if it was not.
 
-5. FIGURES AND A RESULTS PAGE IN THE FRONTEND. Not started. See below.
+5. FIGURES AND A RESULTS PAGE IN THE FRONTEND. Built 2026-12-23 before the
+   candidate and tested on the pilots (docs/RESULTS_FIGURES.md). After the
+   analysis: `scripts/export_results.py --analysis <absolute path>`, then open
+   #/results. Two open questions there must be decided before the candidate.
 
 6. The write-up, once figures exist.
 

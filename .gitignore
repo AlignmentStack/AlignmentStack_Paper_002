@@ -12,3 +12,5 @@ node_modules/
 frontend/dist/
 # Database dumps and exports (contain rubric text and model outputs; never committed)
 /backups/
+# Exported results files for the local Results page: never committed or published (docs/RESULTS_FIGURES.md)
+/frontend/public/results/

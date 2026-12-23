@@ -8,5 +8,7 @@ openai==3.65.0
 python-dotenv==1.2.4
 numpy==2.5.5
 pandas==3.1.2
+# figures from the frozen results file (scripts/export_results.py, app/figures.py); local only, not used by the API
+matplotlib==3.11.2
 pytest==9.2.0
 httpx==0.29.0

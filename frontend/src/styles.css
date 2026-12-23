@@ -77,3 +77,14 @@ details.seat { border: 1px solid #e5e5e5; border-radius: 4px; padding: 4px 8px; 
 ins { background: #dff3e3; text-decoration: none; }
 del { background: #fde8e8; }
 .estimate { margin: 8px 0; }
+
+/* ---------- Paper 002: Results page ---------- */
+.status-chip { display: inline-block; padding: 2px 10px; border-radius: 4px; font-size: 0.75rem; font-weight: 700; color: #fff; letter-spacing: 0.02em; }
+.status-chip.confirmatory { background: #191919; }
+.status-chip.exploratory { background: #8a4b00; }
+.status-chip.descriptive { background: #5c5c5c; }
+.results-banner { border: 2px solid #8a4b00; background: #fff4d6; border-radius: 6px; padding: 10px 14px; margin-bottom: 16px; display: flex; flex-direction: column; gap: 4px; }
+.results-banner.confirmatory { border-color: #191919; background: #f4f4f4; }
+.results .headline { font-size: 1.05rem; font-weight: 600; }
+.results .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 16px; }
+section.descriptive-only { border: 2px dashed #5c5c5c; background: #fbfbfb; margin-top: 40px; }
