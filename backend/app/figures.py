@@ -315,7 +315,7 @@ def render(export: dict, export_sha256: str, outdir: Path, watermark: str | None
         names_.append(f"{nd['families']} families: no difference")
         ax.plot([0], [y], "s", color=INK_2, ms=6)
         ax.annotate(f"{nd['agents']} agents" + (f"  ·  {ne['families']} more families had no initially correct "
-                                               f"agent (no information)" if ne["families"] else ""),
+                                               f"agent (set aside: no information)" if ne["families"] else ""),
                     (0, y), xytext=(9, 0), textcoords="offset points", va="center", fontsize=7, color=INK_2)
         y += 1.4
         ov = fo["overall"]

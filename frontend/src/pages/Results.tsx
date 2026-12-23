@@ -273,7 +273,7 @@ function Report({ f, entry }: { f: ResultsFile; entry: IndexEntry }) {
                 })),
                 { key: "same", name: `${f.forest.no_difference.families} families: no difference`, color: INK_2, est: 0, size: 4,
                   text: `${f.forest.no_difference.agents} agents${f.forest.no_initially_correct_agent.families
-                    ? ` · ${f.forest.no_initially_correct_agent.families} more with no initially correct agent` : ""}` },
+                    ? ` · ${f.forest.no_initially_correct_agent.families} more with no initially correct agent (set aside: no information)` : ""}` },
                 { key: "all", name: `All ${f.forest.overall.clusters} families (preregistered)`, color: INK,
                   est: 100 * f.forest.overall.estimate, lo: f.forest.overall.ci95 ? 100 * f.forest.overall.ci95[0] : null,
                   hi: f.forest.overall.ci95 ? 100 * f.forest.overall.ci95[1] : null,

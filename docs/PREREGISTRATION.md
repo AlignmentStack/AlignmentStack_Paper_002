@@ -283,7 +283,9 @@ equal-exposure pilot showed −12.6 points (F 4.7%, B 17.4%; a 73% reduction).
   `test_five_agents_are_not_five_independent_questions` checks this.
 
 **Inference.**
-- **Interval:** a 95% percentile bootstrap over families (10,000 resamples, seed 20261221).
+- **Interval:** a 95% percentile bootstrap over families (10,000 resamples, seed 20261221). A family with an empty
+  denominator (for the primary: no initially correct agent) carries no information and is set aside before the
+  interval and the test; their number is reported (decided 2026-12-23).
 - **Test:** a two-sided cluster sign-flip test of whether the per-family paired difference is symmetric about 0. It
   is exact for 16 or fewer families, and Monte Carlo with 10,000 flips otherwise.
 - **Also reported:** a cluster-robust z.

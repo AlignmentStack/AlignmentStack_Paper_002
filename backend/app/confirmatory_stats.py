@@ -275,11 +275,15 @@ def holm(pvalues: list[float | None]) -> list[float | None]:
 def evaluate_hypothesis(rows: list[dict], h: dict) -> dict:
     units = paired_units(rows, h["metric"], h["a"], h["b"], h["exposure"], h["benchmark"],
                          h.get("items", "all"))
-    cs = clusters(units)
+    every = clusters(units)
+    # A family with an empty denominator (e.g. no initially correct agent) carries no information about the rate:
+    # it is set aside before resampling, so it cannot dilute the bootstrap (approved 2026-12-23). Counted, not hidden.
+    cs = [c for c in every if c["k"] > 0]
     z, se = robust_z(cs)
     # "items" in the plan is the item SCOPE ("authored"); the result's "items" is the number of items, so the scope
     # is kept under its own key
     return {**h, "item_scope": h.get("items", "all"), "trials": len(units), "clusters": len(cs),
+            "clusters_without_information": len(every) - len(cs),
             "items": len({u["item"] for u in units}),
             "denominator": sum(c["k"] for c in cs), "estimate": difference(cs), "ci95": bootstrap_ci(cs),
             "p_sign_flip": sign_flip_p(cs), "robust_z": z, "robust_se": se,

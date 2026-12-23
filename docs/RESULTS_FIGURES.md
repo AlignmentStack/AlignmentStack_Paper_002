@@ -76,7 +76,7 @@ the frontend container (`docker-compose.yml`); nothing is published.
 ## Checked on
 
 - The equal-exposure pilot: the primary reproduces −12.6 points (F 4.7%, 9/190; B 17.4%, 33/190), sign-flip p 0.125,
-  and $3.26 in total. Its preregistered interval is [−36.7, −2.0]: see "Open questions".
+  and $3.26 in total. Its preregistered interval is [−38.2, −2.2] over 8 families, 2 set aside (see below).
 - The MoReBench pilot: F − B benign score −7.1 [−13.2, −0.8], exactly as in `docs/MOREBENCH_PILOT.md`.
 - The template-only panel had no real data to draw (no run so far contains those items). It was drawn once from
   obviously fake values with "FAKE DATA" printed across it, inspected, and the output deleted; the tests draw it
@@ -99,9 +99,9 @@ Regression check: the equal-exposure pilot's earlier `research_analysis.json` wa
 
 ## Open questions for the researcher
 
-1. **Families with no initially correct agent.** The preregistered primary counts them as clusters in the bootstrap
-   (10 families in the pilot, interval [−36.7, −2.0]); the descriptive comparison drops them (8 families,
-   [−37.0, −2.2], the number in `docs/EQUAL_EXPOSURE_PILOT.md`). They add nothing to the rate but change the resampling.
+1. *Decided 2026-12-23:* families with no initially correct agent are set aside before the interval and
+   the test (they carry no information) and counted as `clusters_without_information`. In the pilot: 8 families,
+   [−38.2, −2.2] (was [−36.7, −2.0] with all 10); estimate and p unchanged.
 2. **Which rule says "supported".** Section 3 and 21 say the two-sided sign-flip test at α = 0.05; section 17 sized
    the study on "the 95% interval lies below 0". In the pilot these disagree (interval below 0, p = 0.125). The
    figures show both; the headline follows the sign-flip test.

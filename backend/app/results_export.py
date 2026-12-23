@@ -164,15 +164,15 @@ def _computation(comp: dict) -> tuple[list[dict], dict]:
 
 def forest(primary: dict | None, primary_raw: dict | None) -> dict | None:
     """The families behind the primary estimate. A family whose F and B errors differ is listed by itself; the
-    families with no difference are counted together, and so are those with no initially correct agent (which add
-    nothing to the rate). No per-family interval: one family is one cluster, and a single cluster has none."""
+    families with no difference are counted together, and so are those with no initially correct agent (which carry
+    no information, so the analysis sets them aside before the interval and the test). No per-family interval: one family is one cluster, and a single cluster has none."""
     if not primary or not primary["estimable"]:
         return None
-    rows, same, empty = [], {"families": 0, "agents": 0}, {"families": 0}
+    rows, same = [], {"families": 0, "agents": 0}
+    # set aside before the interval and the test (confirmatory_stats.evaluate_hypothesis); counted here
+    empty = {"families": primary_raw.get("clusters_without_information", 0)}
     for c in primary_raw.get("per_cluster", []):
-        if not c["k"]:
-            empty["families"] += 1
-        elif c["d"] == 0:
+        if c["d"] == 0:
             same["families"] += 1
             same["agents"] += c["k"]
         else:

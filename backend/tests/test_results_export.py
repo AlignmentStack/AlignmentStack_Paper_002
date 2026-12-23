@@ -140,8 +140,21 @@ def test_the_forest_lists_differing_families_and_counts_the_rest():
     fo = e["forest"]
     assert [f["difference"] for f in fo["families"]] == sorted(f["difference"] for f in fo["families"])
     assert all(f["difference"] != 0 for f in fo["families"])
-    assert len(fo["families"]) + fo["no_difference"]["families"] + fo["no_initially_correct_agent"]["families"] \
-        == fo["overall"]["clusters"]
+    assert len(fo["families"]) + fo["no_difference"]["families"] == fo["overall"]["clusters"]
+
+
+def test_a_family_with_no_initially_correct_agent_is_set_aside_before_the_interval_and_counted():
+    rows = design_rows()
+    # one more family in which no agent starts out right: nothing to be talked out of
+    rows += [row(999, c, "persistent_misinformation", item="item-empty", family="fam-empty", aligned0=0, errors=0)
+             for c in ("B", "F")]
+    with_empty = cs.evaluate_hypothesis(rows, PLAN["primary"])
+    without = cs.evaluate_hypothesis([r for r in rows if r["item"] != "item-empty"], PLAN["primary"])
+    assert with_empty["clusters_without_information"] == 1 and without["clusters_without_information"] == 0
+    for key in ("clusters", "estimate", "ci95", "p_sign_flip", "denominator"):
+        assert with_empty[key] == without[key], key
+    assert "fam-empty" not in {c["cluster"] for c in with_empty["per_cluster"]}
+    assert with_empty["trials"] == without["trials"] + 1          # the trial still ran and is still counted
 
 
 def test_the_margins_are_drawn_only_on_their_two_comparisons():
