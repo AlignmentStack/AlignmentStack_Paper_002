@@ -1,6 +1,6 @@
 # Handoff prompt for a new Claude Code session
 
-Written 2026-12-23 at commit 8bdedf2 (clean tree, 418 tests passing). Paste the
+Written 2026-12-23 at commit 3dceab9 (clean tree, 418 tests passing). Paste the
 whole fenced block below into a fresh session. Update the "where we stand"
 section after each phase so this file does not go stale.
 
@@ -106,7 +106,7 @@ Agent model: gpt-6-luna. Judge model: openai/gpt-oss-120b.
 
 ## WHERE WE STAND
 
-Phases 1 to 14 are done. Clean tree at commit 8bdedf2, 418 tests passing.
+Phases 1 to 14 are done. Clean tree at commit 3dceab9, 418 tests passing.
 
 Four pilots have run with real money. All results below are measured, not
 estimated:
