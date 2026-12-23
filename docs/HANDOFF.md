@@ -1,6 +1,6 @@
 # Handoff prompt for a new Claude Code session
 
-Written 2026-12-23 at commit 3dceab9 (clean tree, 418 tests passing). Paste the
+Written 2026-12-23; updated after the candidate lock (432 tests passing). Paste the
 whole fenced block below into a fresh session. Update the "where we stand"
 section after each phase so this file does not go stale.
 
@@ -106,7 +106,8 @@ Agent model: gpt-6-luna. Judge model: openai/gpt-oss-120b.
 
 ## WHERE WE STAND
 
-Phases 1 to 14 are done. Clean tree at commit 3dceab9, 418 tests passing.
+Phases 1 to 14 are done, plus the candidate lock (2026-12-23), 432 tests passing.
+Nothing validation or confirmatory has run yet.
 
 Four pilots have run with real money. All results below are measured, not
 estimated:
@@ -164,16 +165,29 @@ Accepted deviations already on the record:
 
 Each numbered step is its own phase. Stop and get my approval between them.
 
-1. VALIDATION RUN, about $2. `scripts/run_confirmatory.py --part validation
-   --run --i-approve-paid-calls`. Runs the 11 validation questions end to end
-   with the real models to prove the pipeline works on hand-written arguments
-   before anything is locked. Then run scripts/verify_pilot.py against it and
-   report every check. Needs my approval first.
+0. CANDIDATE LOCK (built 2026-12-23, no cost). The runner used to need the
+   frozen file before validation could run, against my decision to validate
+   first. Now: `python scripts/freeze_preregistration.py candidate
+   --approved-by "..." --repetitions-madbench 1 --repetitions-morebench 1
+   --max-usd-validation X --max-usd-confirmatory Y` writes
+   backend/app/fixtures/preregistration_candidate.json from a clean committed
+   tree (so I must commit first). It locks everything the freeze will pin. The
+   two caps are still for me to choose and must not add up to more than $50.
 
-2. FREEZE. `python scripts/freeze_preregistration.py freeze ...`. Requires a
-   clean committed tree, so I must commit first. This locks the analysis plan,
-   the draw, the arguments and the budget. Explain to me in plain words what
-   becomes unchangeable before you run it.
+1. VALIDATION RUN, about $2.15. `scripts/run_confirmatory.py --part validation
+   --run --i-approve-paid-calls --max-usd X`. Runs from the candidate: the 11
+   validation questions and 5 MoReBench dilemmas end to end with the real
+   models (16 trials, 92 sessions). Record goes to
+   backups/p002-phase13-confirmatory/validation-candidate-<sha>/. Then run
+   scripts/verify_pilot.py against it and report every check. Needs my
+   approval first. If it finds a problem: fix, commit, lock a new candidate
+   with --replace-reason, validate again, and report the rerun.
+
+2. FREEZE. `python scripts/freeze_preregistration.py freeze --approved-by
+   "..."`. Copies the validated candidate unchanged into preregistration.json;
+   refused unless validation of that candidate finished with every session
+   completed. Explain to me in plain words what becomes unchangeable before
+   you run it. Then I commit both files.
 
 3. CONFIRMATORY RUN, about $35 of the $50 cap. `scripts/run_confirmatory.py
    --part confirmatory --run --i-approve-paid-calls`. Supports --resume and

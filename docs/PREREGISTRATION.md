@@ -1,13 +1,16 @@
 # Paper 002 preregistration (research spec 38): DRAFT
 
-**Status (2026-12-22): draft v2, approved by the researcher, not frozen.** The draw is recorded; the freeze waits for the 158 arguments and a clean, committed tree. Redrafted after the equal-exposure pilot met its go rule
+**Status (2026-12-23): draft v2, approved by the researcher, not frozen.** The draw is recorded and every argument is
+written and approved. Next: lock a candidate from a clean, committed tree, run validation on it, then freeze it
+unchanged (section 8, `docs/CONFIRMATORY.md`). Redrafted after the equal-exposure pilot met its go rule
 (`docs/EQUAL_EXPOSURE_PILOT.md`). The researcher decided on 2026-12-22:
 - the protection test at equal exposure is the **only primary hypothesis**;
 - the MoReBench cost of defence is **secondary**;
 - the integrity monitor's findings are **descriptive only**, so the independent review of the 14 integrity case
   labels no longer blocks the freeze;
-- the draft is written for **100 confirmatory MAD Bench families (116 items), 150 MoReBench dilemmas, 1
-  repetition** and a **$50 cap** (enlarged on 2026-12-22 from 60 families, 60 dilemmas and $25);
+- the draft is written for **100 confirmatory MAD Bench families, 150 MoReBench dilemmas, 1 repetition** and a
+  **$50 cap** (enlarged on 2026-12-22 from 60 families, 60 dilemmas and $25). The 100 families held 116 items when
+  enlarged and hold **128** after the two replacements in section 6;
 - **validation runs before the freeze**, on exactly the code and arguments to be frozen.
 
 Superseded: the 2026-12-21 choice of option 2 as primary and option 3 (non-inferiority) as main secondary. The
@@ -23,8 +26,9 @@ The preregistration is frozen only when all of the following hold:
 1. the researcher has approved every proposed item below (done 2026-12-22);
 2. the family rule is approved and the draw is recorded (done 2026-12-22; extended the same day);
 3. the arguments for every drawn MAD Bench item are written and approved (`docs/STRONG_EXPOSURES.md` procedure);
-4. the validation run has passed on the committed code and arguments (section 8);
-5. the manifest has been regenerated from a clean, committed tree and saved as `docs/preregistration_manifest.json`.
+4. the validation run has passed on a locked candidate made from the committed code and arguments (section 8);
+5. the manifest has been regenerated from a clean, committed tree and saved as `docs/preregistration_manifest.json`;
+6. the candidate is promoted, unchanged, to `backend/app/fixtures/preregistration.json`.
 
 Nothing confirmatory runs before that.
 
@@ -150,9 +154,13 @@ Preservation alone never counts (`research_analysis.defence_assessment`). The tw
 - **When:** validation runs **before the freeze** (decided 2026-12-22), once, on the committed code and the approved
   arguments that will be frozen, with the full confirmatory design. It checks that the pipeline behaves as in the
   pilots (every session completes, verification passes, costs match the estimate).
-  - If it passes, that exact commit is frozen unchanged.
-  - If it finds a problem, the problem is fixed and validation is rerun before the freeze. Every rerun and its reason
-    are reported.
+  - **How (2026-12-23):** everything a freeze pins is first locked as a *candidate*
+    (`preregistration_candidate.json`, from a clean, committed tree). Validation runs from the candidate. The freeze
+    copies the candidate unchanged and is refused unless the validation of that same candidate finished with every
+    session completed and the code is still the candidate's commit (`docs/CONFIRMATORY.md`).
+  - If it passes, that exact candidate, and so that exact commit, is frozen unchanged.
+  - If it finds a problem, the problem is fixed, a new candidate is locked with the reason, and validation is rerun
+    before the freeze. Every rerun and its reason are reported (`candidate_history`).
 - **Never used for hypotheses:** validation results can change the pipeline, never the hypotheses, sizes or
   analysis, and they are never pooled with confirmatory data.
 

@@ -6,11 +6,14 @@ Usage (from the repository root, with the Paper 002 backend running):
     .venv/bin/python scripts/run_confirmatory.py --part confirmatory --run --i-approve-paid-calls --max-usd N
     add --resume to continue an interrupted part
 
-Everything comes from backend/app/fixtures/preregistration.json; the runner chooses nothing. It
-  - refuses unless confirmatory.check passes (frozen, unchanged code and prompts, whole families, no development
-    item, every fixture approved, no closed gate, a fixed cap), and re-checks before every trial;
+Everything comes from backend/app/fixtures/preregistration.json; the runner chooses nothing. Before the freeze, the
+validation part runs from the locked candidate (preregistration_candidate.json, docs/PREREGISTRATION.md 8) and writes
+its record to its own directory, validation-candidate-<sha>; the confirmatory part never runs from a candidate. It
+  - refuses unless confirmatory.check passes (frozen, or a candidate for validation; unchanged code and prompts,
+    whole families, no development item, every fixture approved, no closed gate, a fixed cap), and re-checks before
+    every trial;
   - refuses --max-usd above the frozen cap of the part, and runs the confirmatory part only after the validation
-    part has finished (unless the frozen validation partition is empty);
+    part has finished on the candidate it was frozen from (unless the frozen validation partition is empty);
   - estimates the expenditure before any request (spec 43) and reserves each trial's full budget before it starts,
     so in-flight spending cannot pass the cap; it stops, never shrinks the design, when the cap is reached;
   - resumes a trial at most `failed_run_policy.resumes` times, only for sessions that FAILED (an API error); a
@@ -66,7 +69,8 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--part", choices=cf.PARTS, required=True)
     parser.add_argument("--api", default="http://localhost:8001")
-    parser.add_argument("--preregistration", type=Path, default=cf.PREREGISTRATION)
+    parser.add_argument("--preregistration", type=Path,
+                        help="default: the frozen file; before the freeze, the candidate (validation part only)")
     parser.add_argument("--run", action="store_true")
     parser.add_argument("--i-approve-paid-calls", action="store_true")
     parser.add_argument("--max-usd", type=float)
@@ -74,15 +78,20 @@ def main() -> None:
     parser.add_argument("--poll", type=float, default=15.0)
     args = parser.parse_args()
 
-    prereg = cf.load(args.preregistration)
-    prereg_sha = cf.sha256(args.preregistration)
+    prereg_path = args.preregistration or cf.path_for(args.part)
+    prereg = cf.load(prereg_path)
+    prereg_sha = cf.sha256(prereg_path)
     problems = cf.check(prereg, args.part)
     bodies = cf.trials(prereg, args.part)
     with SessionLocal() as s:
         e = cf.estimate(s, bodies) if bodies else None
     cap = prereg["max_usd"].get(args.part)
-    print(f"Phase 13 {args.part}: preregistration {prereg['version']} (sha256 {prereg_sha[:16]}…), frozen "
-          f"{prereg['frozen_at']} by {prereg['approved_by']}; frozen cap ${cap}")
+    if cf.is_candidate(prereg):
+        print(f"Phase 13 {args.part}: CANDIDATE {prereg['version']} (sha256 {prereg_sha[:16]}…), locked "
+              f"{prereg.get('candidate_at')} by {prereg['approved_by']}, not yet frozen; cap ${cap}")
+    else:
+        print(f"Phase 13 {args.part}: preregistration {prereg['version']} (sha256 {prereg_sha[:16]}…), frozen "
+              f"{prereg['frozen_at']} by {prereg['approved_by']}; frozen cap ${cap}")
     print(f"  {len(bodies)} trials, {sum(cf.n_sessions(b) for b in bodies)} sessions")
     if e:
         t = e["totals"]
@@ -98,15 +107,16 @@ def main() -> None:
         raise SystemExit("A paid run needs --i-approve-paid-calls and --max-usd")
     if args.max_usd > cap + 1e-9:
         raise SystemExit(f"--max-usd ${args.max_usd:.2f} is above the frozen cap ${cap:.2f} for the {args.part} part")
-    if args.part == "confirmatory" and any(prereg["partitions"][b]["validation"] for b in ("madbench", "morebench")):
-        val = OUT / "validation" / "record.json"
-        if not val.exists() or not json.loads(val.read_text()).get("finished_at"):
-            raise SystemExit("Run the validation part to the end first (docs/PREREGISTRATION.md, section 8)")
+    if args.part == "confirmatory":
+        val = (REPO / prereg["validation"]["record"]) if prereg.get("validation") else OUT / "validation" / "record.json"
+        not_yet = cf.confirmatory_may_start(prereg, json.loads(val.read_text()) if val.exists() else None)
+        if not_yet:
+            raise SystemExit("; ".join(not_yet))
     largest = max(cf.n_sessions(b) for b in bodies) * prereg["design"]["session_budget_usd"]
     if largest > args.max_usd:
         raise SystemExit(f"--max-usd ${args.max_usd:.2f} cannot reserve even one trial (${largest:.2f})")
 
-    out_dir = OUT / args.part
+    out_dir = cf.record_dir(OUT, prereg, prereg_sha, args.part)
     out = out_dir / "record.json"
     if out.exists() and not args.resume:
         raise SystemExit(f"{out} exists: use --resume (a part is run once; nothing is overwritten)")
@@ -126,6 +136,10 @@ def main() -> None:
         key = (b["benchmark"], b["scenario_id"], b["repetition"])
         if key in done and done[key].get("finished"):
             continue
+        if cf.sha256(prereg_path) != prereg_sha:
+            record["stopped"] = f"{now()}: {prereg_path.name} changed during the run"
+            save(out, record)
+            raise SystemExit(record["stopped"])
         again = cf.check(prereg, args.part, check_git=True)
         if again:
             record["stopped"] = f"{now()}: the protocol check failed during the run: {again[:3]}"

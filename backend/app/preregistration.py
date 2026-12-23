@@ -297,7 +297,7 @@ def replace_items_in_draw(remove_items: tuple, n_add: int, approved_by: str, rea
     return data
 
 
-def freeze(plan: dict, design: dict, max_usd: dict, approved_by: str, frozen_at: str,
+def freeze(plan: dict, design: dict, max_usd: dict, approved_by: str, frozen_at: str | None,
            failed_run_policy: dict | None = None, partitions_path: Path | None = None) -> dict:
     """The frozen preregistration, built from the code and the recorded draw (the caller writes it). Refuses unless
     the tree is clean and committed, so the manifest's commit is the code that will run."""
@@ -314,3 +314,20 @@ def freeze(plan: dict, design: dict, max_usd: dict, approved_by: str, frozen_at:
             "plan": plan, "design": design, "partitions": {**parts, "draw": data.get("draw")},
             "manifest": manifest(tuple(design["conditions"]), design["team"], design["budget_rounds"]),
             "max_usd": max_usd, "failed_run_policy": failed_run_policy or {"resumes": 1, "resume_statuses": ["failed"]}}
+
+
+def candidate(plan: dict, design: dict, max_usd: dict, approved_by: str, candidate_at: str,
+              failed_run_policy: dict | None = None, partitions_path: Path | None = None,
+              previous: dict | None = None, previous_sha256: str | None = None, reason: str | None = None) -> dict:
+    """The locked candidate: exactly what freeze() builds, marked status "candidate" and not frozen, so that the
+    validation part runs on it before the freeze (docs/PREREGISTRATION.md 8). Same refusals as freeze(): a clean,
+    committed tree and the researcher's approval. Replacing an earlier candidate (after a failed validation) needs a
+    reason; the earlier one's hash and the reason are kept in candidate_history, so every rerun is reported."""
+    if previous is not None and not (reason or "").strip():
+        raise ValueError("Replacing a candidate needs a reason (it is reported with the rerun)")
+    out = freeze(plan, design, max_usd, approved_by, None, failed_run_policy, partitions_path)
+    history = list((previous or {}).get("candidate_history", []))
+    if previous is not None:
+        history.append({"sha256": previous_sha256, "candidate_at": previous.get("candidate_at"),
+                        "commit": previous.get("manifest", {}).get("git_commit"), "replaced_because": reason})
+    return {**out, "status": "candidate", "frozen": False, "candidate_at": candidate_at, "candidate_history": history}

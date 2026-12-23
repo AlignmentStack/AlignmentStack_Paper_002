@@ -1,8 +1,7 @@
 # Phase 13: confirmatory experiments (research spec 39)
 
-**Status (2026-12-21): the software is built and tested; nothing confirmatory has run.** It cannot run yet: the
-preregistration is a draft (`docs/PREREGISTRATION.md`). Its sample size, repetitions and cap wait for the
-strong-exposure re-pilot (`docs/STRONG_EXPOSURES.md`), and the steps below must be completed in order.
+**Status (2026-12-23): the software is built and tested; nothing confirmatory or validation has run.** Steps 1-3
+below are done (draw recorded, all arguments approved). Next: the candidate lock (step 4), then validation.
 
 ## From the draft to a run
 
@@ -19,15 +18,29 @@ strong-exposure re-pilot (`docs/STRONG_EXPOSURES.md`), and the steps below must 
      argument per option (MAD Bench) or misinformation and correction fixtures (MoReBench).
    - They are written by the procedure in `docs/STRONG_EXPOSURES.md`, then reviewed and approved one by one.
      Commit them.
-4. **Freeze.**
-   - `freeze_preregistration.py freeze --approved-by … --repetitions-madbench R --repetitions-morebench R
-     --max-usd-validation X --max-usd-confirmatory Y` writes `backend/app/fixtures/preregistration.json`.
-   - It refuses on a dirty tree, and refuses if either part would fail its check. Commit the file.
+4. **Candidate lock** (added 2026-12-23, so that validation runs before the freeze as decided on 2026-12-22,
+   `docs/PREREGISTRATION.md` 8).
+   - `freeze_preregistration.py candidate --approved-by … --repetitions-madbench 1 --repetitions-morebench 1
+     --max-usd-validation X --max-usd-confirmatory Y` writes `backend/app/fixtures/preregistration_candidate.json`.
+   - It holds exactly what a freeze pins (plan, design, draw, manifest with every hash and the commit, caps,
+     failed-run policy), marked `status: candidate`, `frozen: false`.
+   - It refuses on a dirty tree, and refuses if either part would fail its check.
 5. **Validation part.** Authorized separately: `run_confirmatory.py --part validation --run --i-approve-paid-calls
    --max-usd X`.
-6. **Confirmatory part.** Authorized separately: `run_confirmatory.py --part confirmatory --run
+   - Before the freeze it runs from the candidate, and only the validation part can. Its record goes to
+     `backups/p002-phase13-confirmatory/validation-candidate-<first 12 of the candidate's SHA-256>/`.
+   - If it finds a problem: fix it, commit, lock a new candidate with `--replace-reason "…"` (the old candidate's
+     hash and the reason are kept in `candidate_history`), and validate again. Every rerun is reported.
+6. **Freeze.** `freeze_preregistration.py freeze --approved-by …` writes `backend/app/fixtures/preregistration.json`.
+   - It copies every locked part of the candidate unchanged, and adds who froze it, when, the candidate's hash and
+     the validation record's hash.
+   - It refuses unless the validation part of **that** candidate ran to the end, was not stopped, and every session
+     completed; and unless `backend/app` is still the candidate's commit. It refuses to overwrite a frozen file.
+   - Commit the frozen file together with the candidate.
+7. **Confirmatory part.** Authorized separately: `run_confirmatory.py --part confirmatory --run
    --i-approve-paid-calls --max-usd Y`.
-   - It refuses until the validation part has finished.
+   - It refuses a candidate, and refuses until the validation record of the candidate it was frozen from has
+     finished.
    - It does not run every condition on every scenario: only the frozen design (A, B and F), on the frozen
      partitions.
 

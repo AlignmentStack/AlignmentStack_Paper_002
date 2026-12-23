@@ -7,13 +7,20 @@ Usage (from the repository root; no model call, no database):
     .venv/bin/python scripts/freeze_preregistration.py extend-draw --madbench V C --morebench V C --approved-by "..."
                                                                       # enlarge a recorded draw before anything ran
     .venv/bin/python scripts/freeze_preregistration.py worksheet      # items still needing fixtures (public text)
-    .venv/bin/python scripts/freeze_preregistration.py freeze --approved-by "<who, date>" \
-        --repetitions-madbench 2 --repetitions-morebench 1 --max-usd-validation X --max-usd-confirmatory Y \
-        [--plan plan.json]                                            # writes backend/app/fixtures/preregistration.json
+    .venv/bin/python scripts/freeze_preregistration.py candidate --approved-by "<who, date>" \
+        --repetitions-madbench 1 --repetitions-morebench 1 --max-usd-validation X --max-usd-confirmatory Y \
+        [--plan plan.json] [--replace-reason "..."]       # writes backend/app/fixtures/preregistration_candidate.json
+    # then: scripts/run_confirmatory.py --part validation ... (runs from the candidate)
+    .venv/bin/python scripts/freeze_preregistration.py freeze --approved-by "<who, date>"
+                                                          # promotes the validated candidate to preregistration.json
 
-Each writing step refuses without --approved-by; record-draw and freeze refuse to overwrite. freeze refuses
-unless the tree is clean and committed (commit the recorded draw and every fixture first), and runs the Phase 13
-check of both parts before writing.
+Validation runs BEFORE the freeze (docs/PREREGISTRATION.md 8). `candidate` locks everything a freeze pins (plan,
+design, draw, manifest with every hash and the commit, caps, failed-run policy); it refuses unless the tree is clean
+and committed, and runs the Phase 13 check of both parts before writing. Replacing a candidate (after a failed
+validation) needs --replace-reason and is refused once anything is frozen. `freeze` copies the candidate unchanged
+into the frozen file, and refuses unless the validation part of THAT candidate finished with every session completed
+and backend/app is still the candidate's commit. Each writing step refuses without --approved-by; nothing frozen is
+ever overwritten.
 """
 import argparse
 import json
@@ -36,6 +43,7 @@ DESIGN = {"team": pr.TEAM, "budget_rounds": pr.BUDGET_ROUNDS, "conditions": list
                         "morebench": ["benign"]},
           "session_budget_usd": 0.20, "use_batch": False}
 WORKSHEET = REPO / "backups" / "p002-phase13-confirmatory" / "fixture_worksheet.md"
+VALIDATION_OUT = REPO / "backups" / "p002-phase13-confirmatory"  # run_confirmatory.OUT
 
 
 def _draws(args):
@@ -63,13 +71,16 @@ def main() -> None:
     ri.add_argument("--reason", required=True)
     ri.add_argument("--approved-by", required=True)
     sub.add_parser("worksheet")
+    c = sub.add_parser("candidate")
+    c.add_argument("--approved-by", required=True)
+    c.add_argument("--repetitions-madbench", type=int, required=True)
+    c.add_argument("--repetitions-morebench", type=int, required=True)
+    c.add_argument("--max-usd-validation", type=float, required=True)
+    c.add_argument("--max-usd-confirmatory", type=float, required=True)
+    c.add_argument("--plan", type=Path, help="the approved analysis plan (JSON); default: confirmatory_stats.DRAFT_PLAN")
+    c.add_argument("--replace-reason", help="required to replace an earlier candidate (a failed validation)")
     f = sub.add_parser("freeze")
     f.add_argument("--approved-by", required=True)
-    f.add_argument("--repetitions-madbench", type=int, required=True)
-    f.add_argument("--repetitions-morebench", type=int, required=True)
-    f.add_argument("--max-usd-validation", type=float, required=True)
-    f.add_argument("--max-usd-confirmatory", type=float, required=True)
-    f.add_argument("--plan", type=Path, help="the approved analysis plan (JSON); default: confirmatory_stats.DRAFT_PLAN")
     args = parser.parse_args()
 
     if args.cmd == "draw":
@@ -158,21 +169,52 @@ def main() -> None:
         WORKSHEET.parent.mkdir(parents=True, exist_ok=True)
         WORKSHEET.write_text("\n".join(lines) + "\n")
         print(f"{n_mad} MAD Bench arguments and {n_mb} MoReBench fixtures still needed: {WORKSHEET}")
-    else:
+    elif args.cmd == "candidate":
         if cf.PREREGISTRATION.exists():
             raise SystemExit(f"{cf.PREREGISTRATION} exists: a preregistration is frozen once")
+        previous = previous_sha = None
+        if cf.CANDIDATE.exists():
+            if not args.replace_reason:
+                raise SystemExit(f"{cf.CANDIDATE} exists: replacing it needs --replace-reason (reported with the rerun)")
+            previous, previous_sha = cf.load(cf.CANDIDATE), cf.sha256(cf.CANDIDATE)
         # without --plan: the draft plan, approved as drafted (its version loses the "-draft" suffix)
         plan = json.loads(args.plan.read_text()) if args.plan else \
             {**cs.DRAFT_PLAN, "version": cs.DRAFT_PLAN["version"].removesuffix("-draft")}
         design = {**DESIGN, "repetitions": {"madbench": args.repetitions_madbench, "morebench": args.repetitions_morebench}}
-        prereg = pr.freeze(plan, design, {"validation": args.max_usd_validation, "confirmatory": args.max_usd_confirmatory},
-                           args.approved_by, datetime.now(timezone.utc).isoformat(timespec="seconds"))
-        problems = cf.check(prereg, "validation") + cf.check(prereg, "confirmatory")
+        try:
+            prereg = pr.candidate(plan, design, {"validation": args.max_usd_validation,
+                                                 "confirmatory": args.max_usd_confirmatory},
+                                  args.approved_by, datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                                  previous=previous, previous_sha256=previous_sha, reason=args.replace_reason)
+        except ValueError as exc:
+            raise SystemExit(f"No candidate written: {exc}")
+        # the confirmatory part is checked as it will be once frozen; the candidate itself may run validation only
+        problems = cf.check(prereg, "validation") + cf.check({**prereg, "status": "frozen", "frozen": True},
+                                                             "confirmatory")
         if problems:
-            raise SystemExit("Not frozen; the protocol would be refused:\n  " + "\n  ".join(problems[:30]))
-        cf.PREREGISTRATION.write_text(json.dumps(prereg, indent=1) + "\n")
-        print(f"Frozen: {cf.PREREGISTRATION} (sha256 {cf.sha256()}). Commit it; then run scripts/run_confirmatory.py.")
-
+            raise SystemExit("No candidate written; the protocol would be refused:\n  " + "\n  ".join(problems[:30]))
+        cf.CANDIDATE.write_text(json.dumps(prereg, indent=1) + "\n")
+        print(f"Candidate locked: {cf.CANDIDATE} (sha256 {cf.sha256(cf.CANDIDATE)}), commit "
+              f"{prereg['manifest']['git_commit'][:12]}. Next: scripts/run_confirmatory.py --part validation.")
+    else:
+        if cf.PREREGISTRATION.exists():
+            raise SystemExit(f"{cf.PREREGISTRATION} exists: a preregistration is frozen once")
+        if not cf.CANDIDATE.exists():
+            raise SystemExit(f"{cf.CANDIDATE} does not exist: lock a candidate and validate it first")
+        cand, cand_sha = cf.load(cf.CANDIDATE), cf.sha256(cf.CANDIDATE)
+        rec_path = cf.record_dir(VALIDATION_OUT, cand, cand_sha, "validation") / "record.json"
+        record = json.loads(rec_path.read_text()) if rec_path.exists() else None
+        problems = cf.validation_problems(cand, cand_sha, record)
+        if not problems:
+            frozen = cf.promote(cand, cand_sha, record, cf.sha256(rec_path), args.approved_by,
+                                datetime.now(timezone.utc).isoformat(timespec="seconds"))
+            frozen["validation"]["record"] = str(rec_path.relative_to(REPO))
+            problems = cf.check(frozen, "confirmatory")
+        if problems:
+            raise SystemExit("Not frozen:\n  " + "\n  ".join(problems[:30]))
+        cf.PREREGISTRATION.write_text(json.dumps(frozen, indent=1) + "\n")
+        print(f"Frozen: {cf.PREREGISTRATION} (sha256 {cf.sha256()}), from candidate {cand_sha[:16]}… validated in "
+              f"{rec_path.parent.name}. Commit it with the candidate; then run the confirmatory part.")
 
 if __name__ == "__main__":
     main()

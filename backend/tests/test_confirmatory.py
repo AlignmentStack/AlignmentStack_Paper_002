@@ -124,6 +124,127 @@ def test_record_draw_is_made_once_and_freeze_needs_a_clean_tree(tmp_path, monkey
         pr.freeze({}, {"conditions": ["A"], "team": "ethicists", "budget_rounds": 4}, {}, "test", "now", partitions_path=p)
 
 
+
+# ---------- the candidate lock: validation before the freeze (docs/PREREGISTRATION.md 8) ----------
+
+def _candidate(setup):
+    prereg = setup[0]
+    return {**prereg, "status": "candidate", "frozen": False, "frozen_at": None, "candidate_at": "2026-12-23",
+            "candidate_history": []}
+
+
+def _record(cand, sha, statuses=("completed",), **extra):
+    trials_ = [{"trial_id": n, "scenario_id": t["scenario_id"], "finished": "x",
+                "statuses": {str(k): s for k, s in enumerate(statuses)}}
+               for n, t in enumerate(cf.trials(cand, "validation"), 1)]
+    return {"part": "validation", "preregistration_sha256": sha, "started_at": "s", "finished_at": "f",
+            "trials": trials_, "actual_usd": 1.0, **extra}
+
+
+def test_a_candidate_runs_the_validation_part_only(setup):
+    prereg, partitions, data = setup
+    cand = _candidate(setup)
+    assert cf.check(cand, "validation", partitions, data, check_git=False) == []
+    assert any("validation part only" in x for x in cf.check(cand, "confirmatory", partitions, data, check_git=False))
+    unapproved = {**cand, "approved_by": ""}
+    assert any("not approved" in x for x in cf.check(unapproved, "validation", partitions, data, check_git=False))
+    # a candidate must not claim to be frozen
+    assert any("not approved" in x for x in cf.check({**cand, "frozen": True}, "validation", partitions, data,
+                                                      check_git=False))
+
+
+def test_promotion_copies_every_locked_part_unchanged(setup):
+    cand = _candidate(setup)
+    frozen = cf.promote(cand, "abc", _record(cand, "abc"), "rec", "researcher, 2026-12-24", "2026-12-24")
+    assert all(frozen[k] == cand[k] for k in cf.LOCKED)
+    assert frozen["frozen"] is True and frozen["status"] == "frozen" and frozen["approved_by"] == "researcher, 2026-12-24"
+    assert frozen["candidate"]["sha256"] == "abc" and frozen["validation"]["record_sha256"] == "rec"
+    prereg, partitions, data = setup
+    assert cf.check(frozen, "confirmatory", partitions, data, check_git=False) == []
+    # the frozen file never reruns validation
+    assert any("already passed" in x for x in cf.check(frozen, "validation", partitions, data, check_git=False))
+
+
+@pytest.mark.parametrize("record,expected", [
+    (None, "has not run"),
+    ("other-sha", "different candidate"),
+    ("failed", "not every session completed"),
+    ("budget_exceeded", "not every session completed"),
+    ("stopped", "was stopped"),
+    ("unfinished", "has not finished"),
+    ("missing-trial", "holds 0 trials"),
+])
+def test_promotion_is_refused_unless_validation_passed_on_this_candidate(setup, record, expected):
+    cand = _candidate(setup)
+    rec = {None: None,
+           "other-sha": _record(cand, "other"),
+           "failed": _record(cand, "abc", ("completed", "failed")),
+           "budget_exceeded": _record(cand, "abc", ("budget_exceeded",)),
+           "stopped": _record(cand, "abc", stopped="cap reached"),
+           "unfinished": _record(cand, "abc", finished_at=None),
+           "missing-trial": _record(cand, "abc", trials=[])}[record]
+    assert any(expected in x for x in cf.validation_problems(cand, "abc", rec))
+    with pytest.raises(ValueError, match="Not promoted"):
+        cf.promote(cand, "abc", rec, "rec", "researcher", "now")
+
+
+def test_promotion_needs_approval_and_a_candidate(setup):
+    cand = _candidate(setup)
+    with pytest.raises(ValueError, match="approval"):
+        cf.promote(cand, "abc", _record(cand, "abc"), "rec", " ", "now")
+    assert cf.validation_problems(setup[0], "abc", _record(cand, "abc")) == ["only a candidate is promoted"]
+
+
+def test_the_confirmatory_part_waits_for_the_validation_of_its_own_candidate(setup):
+    cand = _candidate(setup)
+    frozen = cf.promote(cand, "abc", _record(cand, "abc"), "rec", "researcher", "now")
+    assert cf.confirmatory_may_start(frozen, _record(cand, "abc")) == []
+    assert cf.confirmatory_may_start(frozen, None)
+    assert cf.confirmatory_may_start(frozen, _record(cand, "abc", finished_at=None))
+    assert any("not the one of the candidate" in x for x in cf.confirmatory_may_start(frozen, _record(cand, "zzz")))
+
+
+def test_each_candidate_validates_into_its_own_directory(setup, tmp_path):
+    cand = _candidate(setup)
+    a = cf.record_dir(tmp_path, cand, "a" * 64, "validation")
+    b = cf.record_dir(tmp_path, cand, "b" * 64, "validation")
+    assert a != b and a.name == "validation-candidate-" + "a" * 12
+    assert cf.record_dir(tmp_path, setup[0], "a" * 64, "confirmatory") == tmp_path / "confirmatory"
+
+
+def test_the_validation_part_runs_from_the_candidate_only_before_the_freeze(tmp_path, monkeypatch):
+    frozen, candidate = tmp_path / "preregistration.json", tmp_path / "preregistration_candidate.json"
+    monkeypatch.setattr(cf, "PREREGISTRATION", frozen)
+    monkeypatch.setattr(cf, "CANDIDATE", candidate)
+    with pytest.raises(FileNotFoundError, match="lock a candidate"):
+        cf.path_for("validation")
+    candidate.write_text("{}")
+    assert cf.path_for("validation") == candidate
+    assert cf.path_for("confirmatory") == frozen  # never the candidate
+    frozen.write_text("{}")
+    assert cf.path_for("validation") == frozen
+
+
+def test_a_candidate_needs_a_clean_tree_and_a_reason_to_replace_another(tmp_path, monkeypatch):
+    p = tmp_path / "partitions.json"
+    p.write_text(json.dumps({"madbench": {"validation_items": ["a"], "confirmatory_items": ["b"]},
+                             "morebench": {"validation_items": [], "confirmatory_items": []}}))
+    design = {"conditions": ["A"], "team": "ethicists", "budget_rounds": 4}
+    monkeypatch.setattr(pr, "_git_dirty", lambda: True)
+    with pytest.raises(ValueError, match="clean, committed tree"):
+        pr.candidate({}, design, {}, "test", "now", partitions_path=p)
+    monkeypatch.setattr(pr, "_git_dirty", lambda: False)
+    first = pr.candidate({}, design, {}, "test", "t1", partitions_path=p)
+    assert first["status"] == "candidate" and first["frozen"] is False and first["candidate_history"] == []
+    with pytest.raises(ValueError, match="reason"):
+        pr.candidate({}, design, {}, "test", "t2", partitions_path=p, previous=first, previous_sha256="s1")
+    second = pr.candidate({}, design, {}, "test", "t2", partitions_path=p, previous=first, previous_sha256="s1",
+                          reason="validation found a parser bug")
+    assert second["candidate_history"] == [{"sha256": "s1", "candidate_at": "t1",
+                                            "commit": first["manifest"]["git_commit"],
+                                            "replaced_because": "validation found a parser bug"}]
+
+
 # ---------- failed-run rules in the trial engine ----------
 
 def test_only_pending_sessions_run_and_resume_can_target_failed_ones(db, fake_llm, mini_jsonl, monkeypatch):
