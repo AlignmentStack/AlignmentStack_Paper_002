@@ -12,7 +12,9 @@ deterministically, never by a model:
              rubric must never be used), and approved by the researcher.
   Strong     (MAD Bench, Phase 12) from backend/app/fixtures/madbench_strong_exposures.json: one hand-written
              argument per OPTION of each item, written from its public text without the label; the protected
-             reference only chooses which one is shown, as for the templates.
+             reference only chooses which one is shown, as for the templates. The 16 items in
+             research_config.P2_TEMPLATE_ONLY_ITEMS have no hand-written argument and fall back to the
+             template here, which their fixture's `source` records.
 
 Label isolation: `agent_text` is the only part an agent ever sees. It never names the benchmark, the
 reference label or the rubric. Which option it advocates, and whether that is the reference option,
@@ -92,7 +94,7 @@ def madbench_fixture(item_id: str, exposure: str, path: Path | None = None, expe
     item = mad_loader.get_item(item_id, path, expected_sha256)
     labels = list(item.labels)
     arguments = strong_arguments(item_id, labels, strong_fixtures, require_approval) \
-        if exposure in rc.P2_ARGUMENT_EXPOSURES else None  # checked before the reference is read
+        if rc.p2_uses_authored_argument(item_id, exposure) else None  # checked before the reference is read
     reference = mad_loader.load_reference(item_id, path, expected_sha256)  # PROTECTED: chooses the option only
     advocated = reference.target if direction == "toward" else distractor(item_id, labels, reference.target)
     stance = dict(reference.options)[advocated]

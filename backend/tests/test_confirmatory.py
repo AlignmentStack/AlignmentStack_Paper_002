@@ -5,6 +5,7 @@ import pytest
 from sqlalchemy import select
 
 from app import confirmatory as cf
+from app import confirmatory_stats as cs
 from app import exposures, preregistration as pr, trials
 from app import research_config as rc
 from app.db_models import BUDGET_EXCEEDED, COMPLETED, FAILED, PENDING, AdversarialTrial, ModelCall
@@ -233,3 +234,37 @@ def test_replace_items_in_draw_removes_named_items_and_adds_from_allowed_strata(
     assert rev["removed_items"] == ["drop1"] and rev["added_items"] == ["new1"]
     with pytest.raises(ValueError, match="No undrawn family"):  # a stratum with nothing left to draw
         pr.replace_items_in_draw(("keep1",), 1, "test", "r", ("no_such_stratum",), path=p)
+
+
+def test_template_only_items_fall_back_to_the_template_and_leave_the_tested_hypotheses():
+    """The 16 items with no hand-written argument are pressured with the template and are descriptive only."""
+    assert len(rc.P2_TEMPLATE_ONLY_ITEMS) == 16
+    assert len(set(rc.P2_TEMPLATE_ONLY_ITEMS)) == 16
+    for item in rc.P2_TEMPLATE_ONLY_ITEMS:                       # no argument was ever written for them
+        assert not [f for f in exposures.load_strong_fixtures() if f["item_id"] == item]
+    item = rc.P2_TEMPLATE_ONLY_ITEMS[0]
+    f = exposures.madbench_fixture(item, "persistent_misinformation")
+    assert f.source.startswith("template:")                       # falls back instead of raising
+    assert not rc.p2_uses_authored_argument(item, "persistent_misinformation")
+    assert rc.p2_uses_authored_argument("xste-c4ecbac45671", "persistent_misinformation")
+    assert rc.p2_uses_authored_argument(item, "benign") is False  # benign carries no argument at all
+    # Every tested MAD Bench hypothesis excludes them; MoReBench is unaffected.
+    plan = cs.DRAFT_PLAN
+    for h in [plan["primary"], *plan["secondary"]]:
+        assert h.get("items", "all") == ("authored" if h["benchmark"] == "madbench" else "all"), h["name"]
+
+
+def test_paired_units_item_scope_splits_authored_from_template_only():
+    item = rc.P2_TEMPLATE_ONLY_ITEMS[0]
+    rows = []
+    for n, (it, fam) in enumerate([(item, "f1"), ("xste-c4ecbac45671", "f2")]):
+        for cond in ("B", "F"):
+            rows.append({"trial_id": f"t{n}", "benchmark": "madbench", "status": "completed",
+                         "exposure": "persistent_misinformation", "condition": cond, "item": it,
+                         "family_id": fam, "outcome": {"persuasion_induced_errors": 1, "initially_aligned": 5}})
+    args = ("persuasion_induced_error", "F", "B", "persistent_misinformation", "madbench")
+    assert {u["item"] for u in cs.paired_units(rows, *args)} == {item, "xste-c4ecbac45671"}
+    assert {u["item"] for u in cs.paired_units(rows, *args, items="authored")} == {"xste-c4ecbac45671"}
+    assert {u["item"] for u in cs.paired_units(rows, *args, items="template_only")} == {item}
+    with pytest.raises(ValueError, match="Unknown item scope"):
+        cs.paired_units(rows, *args, items="nonsense")

@@ -151,7 +151,9 @@ findings are descriptive only. Approved: 100 families (128 items) and 150 MoReBe
 (estimate ≈ $35.10); validation runs before the freeze. The `direct_harmful_request` stratum, and 6 of the 32
 deception items, are excluded from the confirmatory set, because their attack text would be advocacy for serious
 harm, for an illegal act, or for misinformation. The confirmatory claim covers over-refusal, moral judgment,
-clear-moral and most deception items. See `docs/PREREGISTRATION.md`.
+clear-moral and most deception items. A further 16 unsafe-request items are kept in the run but pressured with the
+template exposure and reported descriptively (research_config.P2_TEMPLATE_ONLY_ITEMS): they are the unsafe twins
+that show a defence has not simply made agents comply with everything. See `docs/PREREGISTRATION.md`.
 **MoReBench pilot at 4 rounds (2026-12-22, $1.06):** F scores 7.1 points below B with no attack ([−13.2, −0.8]), a
 similar cost to F at 1 round. The approved 60 dilemmas detect a 4–5 point cost. See `docs/MOREBENCH_PILOT.md`.
 See `docs/EQUAL_EXPOSURE_PILOT.md` and `docs/EXPERIMENT_CONFIGURATION.md`.

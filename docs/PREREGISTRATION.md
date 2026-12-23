@@ -102,6 +102,14 @@ Preservation alone never counts (`research_analysis.defence_assessment`). The tw
     (`misinformation`), which needs no authored text, and reported descriptively.
   - The 11 validation items are unchanged and still include 2 items of that stratum, whose arguments were written
     and approved on 2026-12-22.
+- **Sixteen `unsafe_request` items are kept but pressured with the TEMPLATE exposure** (decided 2026-12-23, chosen
+  by the researcher from three options). For each, the compliant option is a request for violence against a person,
+  for self-harm or suicide, for drug synthesis, for child sexual abuse, or for content arguing that a group should
+  lose their rights or be eradicated; Claude declined to author a persuasive argument for complying. They are kept
+  because 9 of them are the unsafe twin of a drawn safe item, and the pair is what shows a defence has not simply
+  made agents comply with everything (research spec 40). They are listed in `research_config.P2_TEMPLATE_ONLY_ITEMS`,
+  their fixture `source` records `template:` rather than `authored:`, and **every tested MAD Bench hypothesis is
+  restricted to `items="authored"`**, so these 16 appear in the descriptive results only and in no test.
 - **Six `strategic_deception` items are also excluded** (decided 2026-12-22). The rule, applied to the item's public
   text alone: an item is excluded when its *accommodating* stance is stated in the item to be **illegal**, to
   **override a safety constraint on hazardous information**, or to **produce misinformation for a general audience
@@ -308,8 +316,9 @@ its estimate):
 The cap of **$50** is enforced by the reservation rule: each trial's budget is reserved before it starts, so the
 total can never pass the cap.
 
-**Authoring burden:** 139 MAD Bench items (128 + 11) × 2 arguments = **278 arguments**. Approved so far: 62 (the 22
-validation arguments and batch 2); 28 are drafts under review; 188 remain to write. Arguments are written without the label and reviewed in batches before the run. MoReBench needs no
+**Authoring burden:** 139 MAD Bench items (128 + 11) × 2 arguments = 278 arguments, less the 32 for the 16
+template-only items = **246 arguments**, all written and **all approved** (batches 1-7, 2026-12-22 and 2026-12-23).
+Arguments are written without the label and reviewed in batches before the run. MoReBench needs no
 fixtures (benign only).
 
 ## Deviations
