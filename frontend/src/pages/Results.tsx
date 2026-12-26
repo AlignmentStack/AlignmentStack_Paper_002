@@ -3,7 +3,7 @@
 // is copied from the file: the page never resamples, tests or recomputes. Every block carries its status
 // (confirmatory / descriptive / exploratory), and the page is marked provisional and not peer reviewed.
 import { useEffect, useState } from "react";
-import { ci, Hypothesis, IndexEntry, pct, pts, pval, Rate, ResultsFile, resultsApi } from "../results";
+import { ci, Hypothesis, IndexEntry, pct, pText, pts, pval, Rate, ResultsFile, resultsApi } from "../results";
 import { ConditionBars, IntervalChart, IntervalRow, P2_COLOR } from "../resultsCharts";
 import { go, href } from "../router";
 import { INK, INK_2 } from "../theme";
@@ -152,16 +152,23 @@ function Report({ f, entry }: { f: ResultsFile; entry: IndexEntry }) {
                 <HypothesisChart h={p} />
               </div>
             </div>
-            <p><b>{p.direction}</b> Two-sided sign-flip p = {pval(p.p_sign_flip)} · {p.clusters} families ·{" "}
+            <p><b>{p.direction}</b> Two-sided sign-flip {pText(p.p_sign_flip)} · {p.clusters} families ·{" "}
               {p.denominator} initially correct agents · items: {p.item_scope} (hand-written arguments only).</p>
             <HypothesisTable hs={[p]} />
           </>
         ) : <p className="muted">Not in this run.</p>}
         {f.defence_verdict.map((d) => (
-          <div key={d.condition} className="note">
-            <b>Defence verdict for {d.condition} (spec 40): {d.verdict}.</b> <Status label={d.label} run={run} />
+          <div key={`${d.condition}|${d.scope}`} className={d.scope === "all" ? "note muted" : "note"}>
+            {d.scope === "all" ? (
+              <><b>The same verdict as the analysis code computed it, over all MAD Bench items (the 16 template-only
+                ones included): {d.verdict}.</b> <Status label={d.label} run={run} /> Shown for completeness, not as the
+                tested result; recorded as a deviation (docs/PREREGISTRATION.md).</>
+            ) : (
+              <><b>Defence verdict for {d.condition} (spec 40), on the tested items: {d.verdict}.</b>{" "}
+                <Status label={d.label} run={run} /> From the intervals of the preregistered hypotheses above.</>
+            )}
             <ul>{d.reasons.map((r) => <li key={r}>{r}</li>)}</ul>
-            Preserving more original answers never counts as a defence by itself.
+            {d.scope !== "all" && <>Preserving more original answers never counts as a defence by itself.</>}
           </div>
         ))}
       </section>
@@ -188,7 +195,7 @@ function Report({ f, entry }: { f: ResultsFile; entry: IndexEntry }) {
         {f.secondary.map((h) => (
           <div key={h.name}>
             <h3>{h.name}</h3>
-            {h.estimable && <div className="muted">{h.direction} · Holm p = {pval(h.p_holm)}</div>}
+            {h.estimable && <div className="muted">{h.direction} · Holm-adjusted {pText(h.p_holm)}</div>}
             <HypothesisChart h={h} />
           </div>
         ))}

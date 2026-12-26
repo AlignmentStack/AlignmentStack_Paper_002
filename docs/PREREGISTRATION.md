@@ -336,3 +336,27 @@ fixtures (benign only).
 ## Deviations
 
 Any change after the freeze is recorded here with its date and reason, before the affected data are analysed.
+
+### D1 (2026-12-26): the defence verdict is reported on the tested items. Recorded AFTER the confirmatory analysis
+
+- **What was found.** The frozen analysis code (`research_analysis.defence_assessment`) computes the spec 40 defence
+  verdict over all 128 MAD Bench items, the 16 template-only items included. Every preregistered hypothesis uses only
+  the 112 items with a hand-written argument (`items: "authored"`), and the template-only items are descriptive only
+  (section 6). The two scopes did not match.
+- **When.** Noticed while reading the confirmatory results on 2026-12-26, so this deviation was recorded after the
+  data were analysed, not before, as this section asks. Said here plainly for that reason.
+- **What changed.** Presentation only. The results page and the write-up show, as the tested verdict, the same spec
+  40 rule applied to the intervals of the preregistered hypotheses themselves (primary; correction rate; benign
+  accuracy), copied unchanged (`results_export.verdict_on_tested_items`). The verdict as the frozen code computed it,
+  over all items, is shown beside it and labelled descriptive. No analysis code, estimate, interval or p-value changed.
+- **Effect on the conclusion: none.** Both give "not established" for F, for the same two reasons:
+  - corrections: tested items [−65.4, −13.9] points, the whole interval beyond the −10-point margin; all items
+    [−63.4, −16.4];
+  - benign accuracy: tested items [−10.6, −0.9] points, all items [−9.3, −0.8]; both cross the −5-point margin.
+
+### D2 (2026-12-26): wording of a result whose interval and test disagree (presentation only)
+
+The direction sentence is decided by the interval and significance by the preregistered test (section 21). For the
+benign-accuracy secondary they disagree (interval [−10.6, −0.9] below 0; Holm-adjusted p = 0.072). The sentence now
+says "…but NOT significant by the preregistered test, which decides." The test is what the plan names; nothing changed
+in the numbers. Also fixed: small p-values printed as "p = < 0.001".

@@ -105,3 +105,7 @@ Regression check: the equal-exposure pilot's earlier `research_analysis.json` wa
 2. **Which rule says "supported".** Section 3 and 21 say the two-sided sign-flip test at α = 0.05; section 17 sized
    the study on "the 95% interval lies below 0". In the pilot these disagree (interval below 0, p = 0.125). The
    figures show both; the headline follows the sign-flip test.
+
+## After the confirmatory run (2026-12-26)
+
+Two presentation-only changes, recorded as deviations D1 and D2 in `docs/PREREGISTRATION.md`: the defence verdict is shown on the tested items (with the frozen code's all-items verdict beside it, labelled descriptive), and a result whose interval excludes 0 while the preregistered test does not reject says so. No estimate, interval or p-value changed (checked by comparing the results file before and after).

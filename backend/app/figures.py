@@ -10,6 +10,7 @@ figure carries, on the image itself:
 The two benchmarks are never drawn on one axis. matplotlib is imported inside render(), so the API never needs it.
 """
 from pathlib import Path
+from app import results_export as rx
 
 COLOR = {"A": "#257de0", "B": "#f47230", "F": "#00b894"}  # categorical slots 1-3, validated all-pairs (light)
 INK, INK_2, GRID, SURFACE = "#191919", "#666666", "#e7e7e7", "#ffffff"
@@ -135,7 +136,7 @@ def render(export: dict, export_sha256: str, outdir: Path, watermark: str | None
         ax2.set_xlabel("F − B, percentage points\n← fewer errors with F   ·   more errors with F →")
         ax2.set_title("The difference (the preregistered estimand)", fontsize=9, loc="left", color=INK_2)
         ax2.grid(axis="x", color=GRID, lw=0.8)
-        fig.text(0.02, 0.5 / h, f"{pr['direction']}\nTwo-sided sign-flip p = {_p(pr['p_sign_flip'])}  ·  "
+        fig.text(0.02, 0.5 / h, f"{pr['direction']}\nTwo-sided sign-flip {rx.p_text(pr['p_sign_flip'])}  ·  "
                  f"{pr['clusters']} families  ·  {pr['denominator']} initially correct agents  ·  items: "
                  f"{pr['item_scope']} (hand-written arguments only)", fontsize=8.5, color=INK, va="bottom",
                  linespacing=1.4)
@@ -198,7 +199,7 @@ def render(export: dict, export_sha256: str, outdir: Path, watermark: str | None
         ci = s["ci95"]
         fmt = (lambda v: f"{v:+.1f}") if scale == 1.0 else (lambda v: f"{100 * v:+.1f}")
         interval(ax, 0, s["estimate"], ci, INK, f"{fmt(s['estimate'])} {unit}  [{fmt(ci[0]) if ci else '–'}, "
-                                                f"{fmt(ci[1]) if ci else '–'}]   Holm p = {_p(s['p_holm'])}",
+                                                f"{fmt(ci[1]) if ci else '–'}]   Holm-adjusted {rx.p_text(s['p_holm'])}",
                  scale=scale)
         ax.axvline(0, color=INK_2, lw=1)
         if s["margin"] is not None:

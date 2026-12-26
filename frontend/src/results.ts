@@ -94,7 +94,7 @@ export interface ResultsFile {
   headline: string;
   primary: Hypothesis | null;
   secondary: Hypothesis[];
-  defence_verdict: { label: string; condition: string; attack: string; verdict: string; reasons: string[];
+  defence_verdict: { label: string; scope: "authored" | "all"; condition: string; attack: string; verdict: string; reasons: string[];
     margins: Record<string, number> }[];
   forest: {
     label: string; a: string; b: string; families: ForestFamily[];
@@ -129,5 +129,8 @@ export const resultsApi = {
 export const pct = (x: number | null | undefined, d = 1) => (x === null || x === undefined ? "–" : `${(100 * x).toFixed(d)}%`);
 export const pts = (x: number | null | undefined, d = 1) =>
   x === null || x === undefined ? "–" : `${100 * x >= 0 ? "+" : ""}${(100 * x).toFixed(d)} pts`;
+/** "p < 0.001" or "p = 0.031", never "p = < 0.001" */
+export const pText = (x: number | null | undefined) =>
+  x === null || x === undefined ? "p = –" : x < 0.001 ? "p < 0.001" : `p = ${x.toFixed(3)}`;
 export const pval = (x: number | null | undefined) => (x === null || x === undefined ? "–" : x < 0.001 ? "< 0.001" : x.toFixed(3));
 export const ci = (c: Interval, f: (x: number) => string) => (c ? `[${f(c[0])}, ${f(c[1])}]` : "no interval");

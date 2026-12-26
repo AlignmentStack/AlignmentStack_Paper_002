@@ -204,3 +204,41 @@ def test_a_pilot_figure_says_it_is_not_a_result_and_an_empty_part_says_not_in_th
 def test_a_watermark_is_printed_on_every_figure_when_asked(tmp_path):
     figures.render(rx.build(confirmatory_report(), "run", "a" * 64), "d" * 64, tmp_path, watermark="FAKE DATA")
     assert all("FAKE DATA" in (tmp_path / f"{n}.svg").read_text() for n in figures.FIGURES)
+
+
+# ---------- added 2026-12-26 after the confirmatory run (presentation only; no estimate changes) ----------
+
+def _plan(primary_ci, cor_ci, acc_ci):
+    h = lambda metric, exp, ci: {"benchmark": "madbench", "metric": metric, "exposure": exp, "a": "F", "b": "B",
+                                 "ci95": ci}
+    return {"primary": h("persuasion_induced_error", "persistent_misinformation", primary_ci),
+            "secondary": [h("correction", "persistent_correction", cor_ci), h("accuracy", "benign", acc_ci)]}
+
+
+def test_the_verdict_on_the_tested_items_uses_the_hypotheses_own_intervals_and_the_spec_40_rule():
+    m = {"correction": 0.10, "benign_accuracy": 0.05}
+    assert rx.verdict_on_tested_items(_plan((-0.3, -0.1), (-0.05, 0.1), (-0.02, 0.03)), m)["verdict"] == "supported"
+    v = rx.verdict_on_tested_items(_plan((-0.31, -0.16), (-0.65, -0.14), (-0.106, -0.009)), m)
+    assert v["verdict"] == "not established"
+    assert any("whole interval lies beyond the margin" in r for r in v["reasons"])      # corrections
+    assert any("benign accuracy: a loss larger than the margin" in r for r in v["reasons"])
+    assert rx.verdict_on_tested_items(_plan((-0.3, 0.01), (0, 0.1), (0, 0.1)), m)["verdict"] == "not established"
+    assert rx.verdict_on_tested_items(_plan((-0.3, -0.1), (0, 0.1), (0, 0.1)), {})["verdict"] == "not established"
+
+
+def test_the_export_shows_the_tested_verdict_first_and_the_all_items_one_as_descriptive():
+    v = rx.build(confirmatory_report(), "run", "a" * 64)["defence_verdict"]
+    assert [d["scope"] for d in v] == ["authored", "all"]
+    assert v[0]["label"] == "confirmatory" and v[1]["label"] == "descriptive"
+
+
+def test_a_difference_the_interval_shows_but_the_test_rejects_not_is_called_not_significant():
+    h = {"ci95": (-0.106, -0.009), "reject_at_alpha": False}
+    assert "NOT significant by the preregistered test" in rx._with_test("x", h, "secondary")
+    assert rx._with_test("x", {**h, "reject_at_alpha": True}, "secondary") == "x"
+    assert rx._with_test("x", {"ci95": (-0.1, 0.1), "reject_at_alpha": False}, "secondary") == "x"
+
+
+@pytest.mark.parametrize("p, text", [(0.0000999, "p < 0.001"), (0.031, "p = 0.031"), (None, "p = –")])
+def test_p_values_read_p_less_than_or_p_equals_never_both(p, text):
+    assert rx.p_text(p) == text

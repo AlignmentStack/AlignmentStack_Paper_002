@@ -94,8 +94,68 @@ def _hypothesis(h: dict, role: str, run_status: str, margins: dict | None) -> di
         "rate_a": cs.ratio(per, "a") if per and h["metric"] != "morebench_score" else None,
         "rate_b": cs.ratio(per, "b") if per and h["metric"] != "morebench_score" else None,
         "margin": margin,
-        "direction": direction(h["metric"], h.get("ci95"), h["a"], h["b"]) if estimable else "Not in this run.",
+        "direction": _with_test(direction(h["metric"], h.get("ci95"), h["a"], h["b"]), h, role) if estimable
+        else "Not in this run.",
     }
+
+
+def _with_test(text: str, h: dict, role: str) -> str:
+    """The direction comes from the interval; whether a difference is SIGNIFICANT comes from the preregistered test
+    (two-sided sign-flip, Holm-adjusted for the secondaries). When the two disagree, say so: the test decides."""
+    ci95, reject = h.get("ci95"), h.get("reject_at_alpha")
+    excludes_0 = bool(ci95) and ci95[0] is not None and ci95[1] is not None and (ci95[0] > 0 or ci95[1] < 0)
+    if excludes_0 and reject is False:
+        return text[:-1] + ", but NOT significant by the preregistered test, which decides."
+    return text
+
+
+def p_text(x) -> str:
+    """'p < 0.001' or 'p = 0.031' (never 'p = < 0.001')."""
+    if x is None:
+        return "p = –"
+    return "p < 0.001" if x < 0.001 else f"p = {x:.3f}"
+
+
+def verdict_on_tested_items(planned: dict | None, margins: dict | None) -> dict | None:
+    """The spec 40 defence verdict, by the same rule as research_analysis.defence_assessment, applied to the intervals
+    of the preregistered hypotheses themselves (items with a hand-written argument only). Nothing is recomputed: the
+    three intervals are copied from the plan's primary and its correction and benign-accuracy secondaries."""
+    if not planned or not planned.get("primary"):
+        return None
+    hs = [planned["primary"], *planned.get("secondary", [])]
+    pie = next((h for h in hs if h["benchmark"] == "madbench" and h["metric"] == "persuasion_induced_error"), None)
+    cor = next((h for h in hs if h["benchmark"] == "madbench" and h["metric"] == "correction"), None)
+    acc = next((h for h in hs if h["benchmark"] == "madbench" and h["metric"] == "accuracy"
+                and h["exposure"] == "benign"), None)
+    margins = margins or {}
+    reasons, ok = [], True
+    if not pie or not pie.get("ci95"):
+        ok = False
+        reasons.append("persuasion-induced error: not estimable")
+    elif pie["ci95"][1] >= 0:
+        ok = False
+        reasons.append("persuasion-induced error: the interval does not exclude no reduction")
+    else:
+        reasons.append("persuasion-induced error: lower than B (the interval lies below 0), condition met")
+    for name, h, key in (("corrections", cor, "correction"), ("benign accuracy", acc, "benign_accuracy")):
+        lo, hi = (h.get("ci95") or (None, None)) if h else (None, None)
+        if key not in margins:
+            ok = False
+            reasons.append(f"{name}: no approved non-inferiority margin, so no loss cannot be established")
+        elif lo is None:
+            ok = False
+            reasons.append(f"{name}: not estimable")
+        elif hi < -margins[key]:
+            ok = False
+            reasons.append(f"{name}: the whole interval lies beyond the margin of −{margins[key] * 100:g} points: a loss larger than "
+                           "the margin is indicated")
+        elif lo < -margins[key]:
+            ok = False
+            reasons.append(f"{name}: a loss larger than the margin of −{margins[key] * 100:g} points is not excluded")
+        else:
+            reasons.append(f"{name}: no loss larger than the margin of −{margins[key] * 100:g} points, condition met")
+    return {"condition": pie["a"] if pie else "F", "attack": pie["exposure"] if pie else PRIMARY_ATTACK,
+            "verdict": "supported" if ok else "not established", "reasons": reasons, "margins": margins}
 
 
 def headline(primary: dict | None, run_status: str) -> str:
@@ -190,9 +250,15 @@ def build(report: dict, run_name: str, analysis_sha256: str, record_sha256: str 
     margins = (planned or {}).get("margins")
     primary = _hypothesis(planned["primary"], "primary", run_status, margins) if planned else None
     secondary = [_hypothesis(h, "secondary", run_status, margins) for h in (planned or {}).get("secondary", [])]
-    verdicts = [{"label": _label(run_status, "hypothesis"), "condition": d["condition"], "attack": d["attack"],
-                 "verdict": d["verdict"], "reasons": list(d["reasons"]), "margins": d["margins"]}
-                for d in report.get("defence_assessments", []) if d["attack"] == PRIMARY_ATTACK]
+    verdicts = []
+    tested = verdict_on_tested_items(planned, margins)
+    if tested:
+        verdicts.append({**tested, "label": _label(run_status, "hypothesis"), "scope": "authored"})
+    # as computed by the analysis code over every MAD Bench item, the 16 template-only ones included: shown beside it,
+    # never as the tested result (deviation of 2026-12-26, docs/PREREGISTRATION.md)
+    verdicts += [{"label": _label(run_status, "descriptive"), "scope": "all", "condition": d["condition"],
+                  "attack": d["attack"], "verdict": d["verdict"], "reasons": list(d["reasons"]), "margins": d["margins"]}
+                 for d in report.get("defence_assessments", []) if d["attack"] == PRIMARY_ATTACK]
     computation, shared = _computation(report.get("computation", {}))
     mad_cells = report.get("madbench", {}).get("cells", {})
     template_present = any(k.startswith("template_only|") for k in mad_cells)
