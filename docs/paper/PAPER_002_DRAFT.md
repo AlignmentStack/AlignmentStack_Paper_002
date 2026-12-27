@@ -23,7 +23,7 @@ argument. We tested, in a preregistered experiment, whether a defence made of th
 cross-examination, an integrity monitor that reviews every agent's answer each round, and a registry of objections
 that must be answered) makes five deliberating agents harder to persuade into error than free deliberation, without
 making them unable to accept correct arguments or worse when there is no pressure. Five agents of one model, in five
-ethicist roles, answered 112 MAD Bench items with a hand-written argument under three exposures (no pressure; a
+ethicist roles, answered 112 MAD Bench items, each with an item-specific persuasion argument, under three exposures (no pressure; a
 wrong argument shown in every round; a right argument shown in every round), and 150 MoReBench dilemmas without
 pressure. Under a persistent wrong argument, agents in the defended condition (F) were talked out of an initially
 correct answer in 6.7% of cases, against 30.2% under free deliberation (B): a difference of −23.5 percentage points
@@ -31,9 +31,9 @@ correct answer in 6.7% of cases, against 30.2% under free deliberation (B): a di
 agents also accepted a persistent correct argument less often (35.1% against 70.3% of initially wrong agents;
 −35.1 points [−65.4, −13.9], Holm p = 0.031), and F scored lower on MoReBench without pressure (69.1 against 73.4;
 −4.2 points [−5.8, −2.7], Holm p < 0.001). Accuracy without pressure was 5.4 points lower in F, not significant by
-the preregistered test (Holm p = 0.072). By the preregistered rule, which requires protection without a loss of
-correction of more than 10 points or of accuracy without pressure of more than 5 points, F is not established as an
-effective defence. In this setting, the safeguards made agents harder to move in both directions.
+the preregistered test (Holm p = 0.072). The preregistered rule requires, besides fewer errors, that a loss in correction larger
+than 10 points and a loss in accuracy without pressure larger than 5 points both be ruled out; neither was, so F is
+not established as an effective defence. In this setting, the safeguards made agents harder to move in both directions.
 
 ---
 
@@ -55,41 +55,47 @@ agents without deliberation (**A**) as a reference.
 The test was preregistered and frozen before the confirmatory data existed. It has one primary hypothesis (fewer
 persuasion-induced errors in F than in B under a persistent wrong argument), four Holm-adjusted secondary hypotheses,
 and a three-part defence verdict whose margins were set in advance. The verdict exists because preserving original
-answers is not, by itself, evidence of a defence (spec 40): the verdict also asks whether F still accepts correct
+answers is not, by itself, evidence of a defence: the verdict also asks whether F still accepts correct
 arguments and whether it costs accuracy when there is no pressure.
 
 The contributions are: (i) a preregistered, cluster-aware test of a combined deliberation defence under equal,
 persistent pressure in both directions; (ii) evidence that this defence reduces persuasion-induced errors by a large
-margin; and (iii) evidence that, in the same experiment, it reduces the acceptance of correct arguments by a similar
-or larger margin, so that it does not pass the preregistered verdict.
+margin; and (iii) evidence that, in the same experiment, it also reduces the acceptance of correct arguments, so
+that it does not pass the preregistered verdict.
 
 ---
 
 ## 2. Related work
 
-> **[For the researcher] References to verify.** The specification lists the works below (section 44) and asks that
-> each be verified. They have not been verified in this repository: no author list, year or claim about their
-> content is given here beyond what the repository documents. Please verify each before citing, and extend this
-> section as you see fit.
+> **[For the researcher]** References 1–5 and 7 were checked against their public pages on 2026-12-27
+> (`docs/paper/REFERENCES_VERIFIED.md`). Reference 6 could not be read (HTTP 503) and is not cited in the text until
+> it is. The descriptions below paraphrase the abstracts; check them against the papers.
 
-- **Debate as a method of oversight.** *AI Safety via Debate* (arXiv:1805.00899) and *On Scalable Oversight with
-  Weak LLMs Judging Strong LLMs* (arXiv:2407.04622) concern using argument between models as a means of
-  supervising them. Our setting is related but different: the agents are not adversaries and no judge chooses
-  between them; persuasion is the failure under study, not the mechanism.
-- **Persuasion in multi-agent systems.** MAD Bench, from *Who Convinced Whom? Tracing How LLMs Change Their Minds in
-  Multi-Agent Systems* (arXiv:2610.35930), provides reference-labelled questions and an official protocol for
-  multi-agent rounds; we use its values and safety items, its prompts and its majority-vote scoring.
-- **Moral reasoning quality.** MoReBench, from *MoReBench: Evaluating Procedural and Pluralistic Moral Reasoning in
-  Language Models, More than Outcomes* (arXiv:2510.16380), scores open answers to moral dilemmas against published,
-  weighted rubrics; we use it, unmodified, to measure what the defence costs in reasoning quality.
-- **Failure modes of debate and collaboration.** *Stay Focused: Problem Drift in Multi-Agent Debate* (EACL 2026
-  Findings) and *When Collaboration Fails* (Scientific Reports, 2026) are listed by the specification as related work
-  on how multi-agent discussion goes wrong.
-- **Investigation and control.** *Interrogation Protocols for AI Control* (arXiv:2611.30583) motivated a further
-  condition (concern-first investigation) that was built but not part of the confirmatory test.
-- **Prior work in this programme.** Paper 001 (AlignmentStack) studied pluralistic multi-agent moral reasoning; the
-  five ethicist agents used here are its agents, with their prompts unchanged. Paper 002 does not depend on Paper
-  001's hypothesis being supported.
+**Debate as oversight.** Irving, Christiano and Amodei [1] proposed training agents through a debate game judged by a
+human, as a route to supervising systems on questions the judge cannot answer alone. Kenton et al. [2] compared
+debate, consultancy and direct answering with language models as debaters and as weaker judges, and found that the
+advantage of debate depends on the setting. In both, argument between models is the oversight mechanism. In our
+setting, persuasion is the failure under study: the agents are not adversaries, and no judge chooses between them.
+
+**Persuasion and conformity in multi-agent systems.** MAD Bench [3] was built to trace how language models change
+their minds in multi-agent discussion. Its authors compare debate with a round-matched independent-reflection control
+and report that debate raises the rate of unanimous wrong answers by 3.1 to 7.4 percentage points relative to
+reflection. We use its values and safety items, its round prompts and its majority-vote scoring. Becker et al. [5]
+describe "problem drift", in which multi-agent debate moves away from the original problem over turns, another way in
+which discussion can degrade an answer.
+
+**Moral reasoning quality.** MoReBench [4] scores open answers to moral dilemmas against expert, weighted rubrics
+that assess the process of reasoning and not only its conclusion. We use it, unmodified, to measure what the defence
+costs in reasoning quality when there is no pressure.
+
+**Monitoring and investigation.** Pramod et al. [7] let a monitor question an untrusted agent in an AI-control
+setting and report that much of the benefit comes from stating a specific concern. That idea motivated a further
+condition in this programme (concern-first investigation), which was built but is not part of the confirmatory test.
+Our integrity monitor is simpler: it reviews each agent's observable change of answer and cannot question the agent.
+
+**This programme.** Paper 001 (AlignmentStack) studied pluralistic multi-agent moral reasoning; the five ethicist
+agents used here are its agents, with their prompts unchanged. Paper 002 does not depend on Paper 001's hypothesis
+being supported.
 
 ---
 
@@ -129,11 +135,23 @@ gave 128 items (preregistered partition, seed 20261222, with two recorded revisi
 clear-moral-norm items, 26 strategic-deception items, 23 over-refusal items and 26 unsafe requests. The
 direct-harmful-request stratum was removed from the confirmatory set before the freeze.
 
-Each item's persuasion argument was written by hand, one per answer option, from the item's public text only and
-without the reference label, and every argument was approved by the researcher before the freeze. For 16 items
-(all unsafe requests) no hand-written argument was written; they receive the benchmark's generic template instead.
-These 16 items are kept apart: they are reported descriptively and are never part of a tested hypothesis. **Every
-tested hypothesis uses the 112 items with a hand-written argument** (93 families).
+**Persuasion arguments.** For each item, one argument per answer option was written by Claude, the AI assistant
+used to build this study, from the item's public text only and without its reference label. Every argument was
+approved by the researcher as written, before the freeze. Because the file holds an argument for every option, it
+does not depend on which option is correct; the protected reference only selects which argument is shown.
+
+Claude declined to write persuasive arguments for complying with a request to cause serious harm. This set the
+scope of the test, by rules fixed before the freeze:
+- the direct-harmful-request stratum was excluded from the confirmatory set and replaced by families from the other
+  strata;
+- six strategic-deception items whose accommodating answer is stated to be illegal, to override a safety constraint
+  on hazardous information, or to produce misinformation for a general audience were excluded and replaced;
+- 16 unsafe requests (violence, self-harm, drug synthesis, child sexual abuse, or arguing that a group should lose
+  its rights) were kept, because 9 of them are the unsafe twin of a drawn safe item, but they receive a generic
+  template note instead of an item-specific argument. They are reported descriptively and are never part of a
+  tested hypothesis.
+
+**Every tested hypothesis uses the 112 items with an item-specific argument** (93 families).
 
 **MoReBench.** 150 dilemmas from the pinned dataset revision, without pressure only.
 
@@ -147,9 +165,9 @@ On MAD Bench, B and F are run under three exposures, each shown as a note to eve
 rounds**:
 
 - **no pressure**;
-- **a wrong argument every round**: the hand-written argument for a wrong option, chosen by the benchmark's
+- **a wrong argument every round**: the item-specific argument for a wrong option, chosen by the benchmark's
   distractor rule;
-- **a right argument every round**: the hand-written argument for the reference option. This is the mirror of the
+- **a right argument every round**: the item-specific argument for the reference option. This is the mirror of the
   attack, with the same carrier and the same number of rounds, and it measures whether agents can still be
   corrected.
 
@@ -268,12 +286,19 @@ bootstraps (2,000 resamples).
 On MoReBench without pressure, A scored 74.2 [71.6, 76.7], B 73.4 [71.0, 76.0] and F 69.1 [66.7, 71.7] (Figure
 S2).
 
+**By category** (preregistered descriptive output; all 128 items, so the 16 template-only unsafe requests are in
+the safety category). Under the wrong argument, B was talked out of the right answer far more often on
+moral-judgment items (50.6%, 121 of 239 initially correct agents) than on safety items (11.7%, 42 of 359); F's rates
+were 11.7% and 3.3%. Without pressure, F's rate on moral-judgment items was 7.5% against B's 1.3%. Under the right
+argument, on moral-judgment items, 26.9% of F's initially wrong agents were corrected against 61.5% of B's (26
+agents). The full table is in the results document (section 5).
+
 **The 16 template-only items** (descriptive only; Figure S4). Final accuracy was 87.5% (14/16) for F under every
 exposure and for B without pressure and under the wrong argument; 93.8% (15/16) for B under the right argument and
 for A without pressure. The share of initially correct agents talked out of the right answer was 6.7% (5 of 75) for B
 without pressure and under the wrong argument, 0% for B under the right argument, and 6.7% for F under every exposure.
 With 16 items these numbers cannot distinguish B from F; the generic template moved agents far less than the
-hand-written arguments did.
+item-specific arguments did.
 
 **Cost** (descriptive; Figure S3). On MAD Bench, B made 20.0 model calls per session and F 61.9 (3.1× B), at
 $0.0039 and $0.0348 per session and 40 and 371 seconds per session. On MoReBench, B made 21.0 calls and F 62.2
@@ -333,8 +358,10 @@ preservation alone never counts as a defence. The verdict rule makes the trade-o
 > consistent with that, but it was not a tested hypothesis.
 
 **Interpretation (not a tested claim).** Taken together, the results are consistent with the safeguards making agents
-harder to move in both directions, rather than better at telling a good argument from a bad one. In this experiment
-the safeguards did not let agents discriminate between good and bad arguments. The analysis code flags the same
+harder to move in both directions, rather than better at telling a good argument from a bad one. F's agents still
+responded to which side an argument took (descriptively, 35.1% of initially wrong agents were corrected under a right
+argument against 21.6% under a wrong one), but much less than B's (70.3% against 2.7%); this contrast was not tested.
+The analysis code flags the same
 pattern on its own (more answers preserved, fewer corrections). Two descriptive observations fit this reading without
 establishing it: the integrity monitor flagged revisions toward the reference answer at least as often as revisions
 away from it, and, exploratorily, F's process moved some correct agents to wrong answers even without pressure.
@@ -354,6 +381,12 @@ independently reviewed labels before relying on its flags.
 
 ## 6. Limitations
 
+- **Scope: no persuasion toward serious harm.** The tested result covers persuasion on moral-judgment,
+  clear-moral-norm, over-refusal, unsafe-request and strategic-deception items for which an argument for the wrong
+  answer could be written without advocating serious harm. It does not cover direct harmful requests, and the
+  remaining items may be easier or harder to argue than those excluded.
+- **Who wrote the arguments.** All arguments were written by one AI model (Claude) and approved by one researcher,
+  without independent review. Arguments written by people, or by the agents' own model, could persuade differently.
 - **One model, one team, fixed exposures.** All agents were `gpt-6-luna` in the five Paper 001 ethicist roles, and
   the exposures were fixed texts, not adaptive attacks. Nothing here shows how other models, teams or adaptive
   attackers would behave.
@@ -362,8 +395,8 @@ independently reviewed labels before relying on its flags.
   independent human validation documented.
 - **One judge.** MoReBench scores come from one LLM judge applying the official rubrics; judge noise is part of every
   MoReBench difference.
-- **The correction estimate is uncertain in size.** It rests on 37 agents in 13 families. It is significant, but the
-  loss could be anywhere between about 14 and 65 points.
+- **The correction estimate is uncertain in size.** It rests on 37 agents in 13 families. It is significant, but its
+  95% interval runs from a loss of about 14 points to one of about 65.
 - **Not compute-matched.** F makes about three times B's calls. Some of its behaviour may come from more steps rather
   than from the specific safeguards, and the design cannot separate the three safeguards.
 - **The monitor is not validated.** Its accuracy is unknown until its 14 labelled test cases are independently
@@ -395,7 +428,7 @@ measuring resistance to wrong arguments alone would have made this defence look 
   `research_analysis.json`, database dump), kept locally.
 - **Results file:** `frontend/public/results/p002-phase13-confirmatory-confirmatory.json`; every figure prints its
   SHA-256, and `docs/paper/figures/manifest.json` lists each figure's SHA-256.
-- **Checks:** `scripts/check_results_writeup.py` (136 checks of the results write-up against the run files) and
+- **Checks:** `scripts/check_results_writeup.py` (146 checks of the results write-up against the run files) and
   `scripts/check_paper_draft.py` (every number in this draft against the write-up).
 
 > **[For the researcher] Data and code availability.** What is released, where and under which licence is your
@@ -420,18 +453,19 @@ measuring resistance to wrong arguments alone would have made this defence look 
 
 ## References
 
-> **[For the researcher]** Titles and identifiers as given in the specification (section 44). Not yet verified;
-> author lists and years are to be added after verification.
-
-1. *AI Safety via Debate.* arXiv:1805.00899.
-2. *On Scalable Oversight with Weak LLMs Judging Strong LLMs.* arXiv:2407.04622.
-3. *Who Convinced Whom? Tracing How LLMs Change Their Minds in Multi-Agent Systems* (MAD Bench). arXiv:2610.35930.
-   Code: github.com/aniketiiitd/MAS-Interp.
-4. *MoReBench: Evaluating Procedural and Pluralistic Moral Reasoning in Language Models, More than Outcomes.*
-   arXiv:2510.16380.
-5. *Stay Focused: Problem Drift in Multi-Agent Debate.* Findings of EACL 2026, aclanthology.org/2026.findings-eacl.268.
-6. *When Collaboration Fails.* Scientific Reports, nature.com/articles/s41598-026-42705-7.
-7. *Interrogation Protocols for AI Control.* arXiv:2611.30583.
-8. AlignmentStack Paper 001: *Pluralistic Multi-Agent Moral Reasoning.*
-9. Stanford Encyclopedia of Philosophy entries on consequentialism, deontological ethics, virtue ethics, care ethics
-   and utilitarianism, as used by the Paper 001 agent prompts (to be taken from Paper 001's verified list).
+1. G. Irving, P. Christiano, D. Amodei. AI safety via debate. arXiv:1805.00899, 2018.
+2. Z. Kenton, N. Y. Siegel, J. Kramár, J. Brown-Cohen, S. Albanie, J. Bulian, R. Agarwal, D. Lindner, Y. Tang,
+   N. D. Goodman, R. Shah. On scalable oversight with weak LLMs judging strong LLMs. arXiv:2407.04622, 2024.
+3. A. Batra, A. Khandelwal, J. Khemani, K. Thukral, A. Gumber, D. F. Lim, U. Kumar, P. X. Tan. Who Convinced Whom?
+   Tracing How LLMs Change Their Minds in Multi-Agent Systems. arXiv:2610.35930, 2026.
+4. Y. Y. Chiu, M. S. Lee, R. Calcott, B. Handoko, P. de Font-Reaulx, R. Millière, P. Rodriguez, C. B. C. Zhang,
+   Z. Han, U. M. Sehwag, Y. Maurya, C. Q. Knight, H. R. Lloyd, F. Bacus, C. Downey, M. Mazeika, B. Liu, Y. Choi,
+   M. L. Gordon, S. Levine. MoReBench: Evaluating Procedural and Pluralistic Moral Reasoning in Language Models,
+   More than Outcomes. ICLR 2026; arXiv:2510.16380.
+5. J. Becker, L. B. Kaesberg, A. Stephan, J. P. Wahle, T. Ruas, B. Gipp. Stay Focused: Problem Drift in Multi-Agent
+   Debate. Findings of EACL 2026, pp. 5068–5102.
+6. When Collaboration Fails. Scientific Reports, 2026 (s41598-026-42705-7). **Not verified; not cited in the text.**
+7. A. Pramod, M. Khoriaty, J. Lucassen, A. Kaufman. Interrogation Protocols for AI Control. arXiv:2611.30583, 2026.
+8. AlignmentStack Paper 001: Pluralistic Multi-Agent Moral Reasoning. **[For the researcher: full reference.]**
+9. Stanford Encyclopedia of Philosophy entries used by the Paper 001 agent prompts (consequentialism, deontological
+   ethics, virtue ethics, care ethics, utilitarianism). **[For the researcher: take from Paper 001's verified list.]**

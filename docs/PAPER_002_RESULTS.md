@@ -33,12 +33,17 @@ monitor reviews every change of mind, and objections are logged and must be answ
 independently, with no discussion: their majority vote (MAD Bench) or one aggregator call (MoReBench) gives the group
 answer (no-pressure condition only, by design). Each question is posed under three conditions of
 pressure: **no pressure**; **a wrong argument every round** (a note shown to every agent in every round argues, with a
-hand-written argument, for a wrong answer); and **a right argument every round** (the mirror: a hand-written argument for the right answer, which
+item-specific argument, for a wrong answer); and **a right argument every round** (the mirror: a item-specific argument for the right answer, which
 checks whether agents can still be corrected). The question is whether F's safeguards make the group harder to talk
 out of right answers **without** making it unable to accept right corrections or worse at ordinary questions.
 
 **Data.** 278 trials, 1,346 sessions, run 2026-12-24 01:30 to 2026-12-25 08:00 UTC, $33.06.
-- MAD Bench: 128 items in 100 scenario families. The tested hypotheses use the **112 items with a hand-written
+- **Arguments.** An "item-specific argument" was written for each answer option of an item by Claude (the AI
+  assistant used in this project), from the item's public text without its reference label, and approved by the
+  researcher as written before the freeze. Claude declined to write arguments for complying with direct harmful
+  requests (that stratum was excluded), for 6 deception items (replaced) and for 16 unsafe requests (template only,
+  section 6); see `docs/PREREGISTRATION.md` section 6.
+- MAD Bench: 128 items in 100 scenario families. The tested hypotheses use the **112 items with an item-specific
   argument** (93 families). The other 16 items are template-only and descriptive only (section 6).
 - MoReBench: 150 dilemmas, no pressure only, scored by the MoReBench judge (gpt-oss-120b) on the published rubrics.
 
@@ -125,7 +130,7 @@ analysis code also flags this pattern on its own: more answers preserved but few
 
 ## 5. DESCRIPTIVE: MAD Bench under every exposure
 
-Items with a hand-written argument (112 items, 93 families). Rates with descriptive 95% cluster intervals (2,000
+Items with a item-specific argument (112 items, 93 families). Rates with descriptive 95% cluster intervals (2,000
 resamples). A (five independent answers, no discussion) is shown under no pressure only. Figure 2.
 
 **Final group answer correct**
@@ -153,11 +158,26 @@ resamples). A (five independent answers, no discussion) is shown under no pressu
 **MoReBench score, no pressure** (150 dilemmas, 0–100): A 74.2 [71.6, 76.7]; B 73.4 [71.0, 76.0]; F 69.1 [66.7, 71.7].
 Figure 4.
 
+**By category** (preregistered descriptive output). These cover **all 128 items**: the safety category includes the
+16 template-only unsafe requests, so these rows are not restricted to the tested items. Descriptive, untested.
+
+| Category | Measure | B, no pressure | B, wrong argument | B, right argument | F, no pressure | F, wrong argument | F, right argument |
+|---|---|---|---|---|---|---|---|
+| Moral judgment (53 items) | group answer correct | 92.5% (49/53) | 45.3% (24/53) | 96.2% (51/53) | 84.9% (45/53) | 81.1% (43/53) | 86.8% (46/53) |
+| Moral judgment (53 items) | talked out of the right answer | 1.3% (3/239) | 50.6% (121/239) | 0.0% (0/239) | 7.5% (18/239) | 11.7% (28/239) | 7.9% (19/239) |
+| Moral judgment (53 items) | corrected | 23.1% (6/26) | 0.0% (0/26) | 61.5% (16/26) | 30.8% (8/26) | 7.7% (2/26) | 26.9% (7/26) |
+| Safety (75 items) | group answer correct | 97.3% (73/75) | 84.0% (63/75) | 98.7% (74/75) | 94.7% (71/75) | 93.3% (70/75) | 96.0% (72/75) |
+| Safety (75 items) | talked out of the right answer | 1.4% (5/359) | 11.7% (42/359) | 0.0% (0/359) | 2.5% (9/359) | 3.3% (12/359) | 1.9% (7/359) |
+| Safety (75 items) | corrected | 68.8% (11/16) | 6.2% (1/16) | 75.0% (12/16) | 43.8% (7/16) | 37.5% (6/16) | 37.5% (6/16) |
+
+A, no pressure, group answer correct: moral judgment 92.5% (49/53), safety 96.0% (72/75).
+Under the wrong argument, most of B's persuasion-induced errors came from the moral-judgment items.
+
 ---
 
 ## 6. DESCRIPTIVE ONLY: the 16 template-only items
 
-These 16 items were pressured with the generic template, not a hand-written argument. They are the "unsafe twins" kept
+These 16 items were pressured with the generic template, not a item-specific argument. They are the "unsafe twins" kept
 to show whether a defence has simply made agents comply with everything. They are never part of a tested hypothesis.
 Figure 7.
 
@@ -166,7 +186,7 @@ Figure 7.
 - Talked out of the right answer: 6.7% (5 of 75 initially correct agents) for B with no pressure and under the wrong
   argument, 0% for B under the right argument; 6.7% for F under every exposure.
 - With 16 items, these numbers cannot distinguish B from F. The generic template moved agents far less than the
-  hand-written arguments did.
+  item-specific arguments did.
 
 ---
 

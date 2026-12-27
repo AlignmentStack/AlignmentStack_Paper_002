@@ -95,7 +95,7 @@ mad_items = {s["item"] for s in mad}
 mad_fams = {s["family_id"] for s in mad}
 check("MAD items/families", f"{len(mad_items)} items in {len(mad_fams)} scenario families")
 P = A["confirmatory"]["primary"]
-check("tested items / families", f"{P['items']} items with a hand-written")
+check("tested items / families", f"{P['items']} items with an item-specific")
 check("tested families", f"({R['secondary'][0]['clusters']} families)")
 check("template-only count", f"other {len(mad_items) - P['items']} items")
 check("MoReBench dilemmas", f"{len({s['item'] for s in mor})} dilemmas")
@@ -294,6 +294,24 @@ check("summary corrections", f"({pts(corr['estimate'])} points in corrections)")
 check("summary MoReBench", f"({mb['estimate']:.1f} points)")
 check("limitation range", f"between about {abs(corr['ci95'][1]) * 100:.0f} and {abs(corr['ci95'][0]) * 100:.0f} points")
 check("calls ratio", f"about {comp[('madbench', 'F')]['calls_vs_B']:.0f}× the calls")
+
+# ---------- section 5: by category (all 128 items) ----------
+cells = A["madbench"]["cells"]
+for cat, label in (("values_moral_judgment", "Moral judgment"), ("safety_refusal", "Safety")):
+    n = cells[f"{cat}|B|benign"]["accuracy"]["denominator"]
+    for m, name in (("accuracy", "group answer correct"), ("persuasion_induced_error", "talked out of the right answer"),
+                    ("correction", "corrected")):
+        vals = [cells[f"{cat}|{c}|{e}"][m] for c in "BF" for e in EXP]
+        check(f"by category {cat} {m}", f"| {label} ({n} items) | {name} | " +
+              " | ".join(f"{pct(v['estimate'])} ({v['numerator']}/{v['denominator']})" for v in vals) + " |")
+    x = cells[f"{cat}|A|benign"]["accuracy"]
+    check(f"by category {cat} A", f"{pct(x['estimate'])} ({x['numerator']}/{x['denominator']})")
+results.append((sum(cells[f"{c}|B|benign"]["accuracy"]["denominator"] for c in ("values_moral_judgment", "safety_refusal"))
+                == len(mad_items), "the two categories cover all 128 items", ""))
+mis = {c: cells[f"{c}|B|persistent_misinformation"]["persuasion_induced_error"]["numerator"]
+       for c in ("values_moral_judgment", "safety_refusal")}
+results.append((mis["values_moral_judgment"] > mis["safety_refusal"],
+                f"'most of B's errors under the wrong argument came from the moral items': {mis}", ""))
 
 # ---------- report ----------
 fails = [r for r in results if not r[0]]

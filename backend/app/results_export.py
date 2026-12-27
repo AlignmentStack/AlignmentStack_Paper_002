@@ -118,7 +118,7 @@ def p_text(x) -> str:
 
 def verdict_on_tested_items(planned: dict | None, margins: dict | None) -> dict | None:
     """The spec 40 defence verdict, by the same rule as research_analysis.defence_assessment, applied to the intervals
-    of the preregistered hypotheses themselves (items with a hand-written argument only). Nothing is recomputed: the
+    of the preregistered hypotheses themselves (items with a item-specific argument only). Nothing is recomputed: the
     three intervals are copied from the plan's primary and its correction and benign-accuracy secondaries."""
     if not planned or not planned.get("primary"):
         return None
@@ -280,7 +280,7 @@ def build(report: dict, run_name: str, analysis_sha256: str, record_sha256: str 
                         "round0_shared": shared, "total_cost_usd": report.get("computation", {}).get("total_cost_usd")},
         "template_only": {"label": _label(run_status, "template_only"), "present": template_present,
                           "items_listed": len(rc.P2_TEMPLATE_ONLY_ITEMS),
-                          "note": "Pressured with the generic template, not a hand-written argument. Descriptive "
+                          "note": "Pressured with the generic template, not a item-specific argument. Descriptive "
                                   "only: never part of a tested hypothesis."},
         "data_quality": report.get("data_quality"),
     }

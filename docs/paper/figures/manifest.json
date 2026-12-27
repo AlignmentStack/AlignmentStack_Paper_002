@@ -1,104 +1,104 @@
 {
  "run": "p002-phase13-confirmatory-confirmatory",
  "results_file": "frontend/public/results/p002-phase13-confirmatory-confirmatory.json",
- "results_sha256": "a1f0c8d2c0764ec4ec29d532c86949305fea935299591f57549747b0cd1df4f5",
+ "results_sha256": "4bf652f972f8f48f8e8875b4d708f865c1c8e1b24b5c7e12600cc1c02d5d4b13",
  "note": "Provisional: not peer reviewed. Data figures are drawn by backend/app/figures.py from the results file named here; fig1_design contains no data.",
  "figures": [
   {
    "file": "fig1_design.png",
    "place": "main text",
    "drawn_from": "no data (design)",
-   "sha256": "9442027c4ead70e3dd55d5f46a32e099172f8d38004943b960b65a00c14ce67e"
+   "sha256": "96138e0a853a69dde235647e53a681bd494722c45113276d3d67d30f2ae868db"
   },
   {
    "file": "fig1_design.svg",
    "place": "main text",
    "drawn_from": "no data (design)",
-   "sha256": "4af47eb6abc4eaefa30130b9f3ff39332c4ebfa2f163e1910a3f1019816d13e4"
+   "sha256": "d7ca699522b9ee7ca0886cde7f8cfe6cbba559619721fb7de55fe42e53b91ac0"
   },
   {
    "file": "fig2_primary.png",
    "place": "main text",
    "drawn_from": "fig1_primary",
-   "sha256": "51ec51a2226d7fb73d16fdf7bdb2e84e25afd8962992342fae8a6102235a5c02"
+   "sha256": "641775269711296cc8ffadd2a040f34c3a730e312c19e0d0681fff473289db43"
   },
   {
    "file": "fig2_primary.svg",
    "place": "main text",
    "drawn_from": "fig1_primary",
-   "sha256": "cc0389d0fcc43ec7f341277b0de20fd1c546d68850be49209f45d3ceb174ef2e"
+   "sha256": "0771f3d6998c873ce8ac2d82607fd883c24cbd2ba7d25305f2565e3393e69a52"
   },
   {
    "file": "fig3_secondary.png",
    "place": "main text",
    "drawn_from": "fig3_secondary",
-   "sha256": "8b742b56235a2961fa98928784400bae49d0d5fa3c9be4f9346ca5b110a83a38"
+   "sha256": "0fbe874543e3578cdbb633cd73bd8d0eec788befa79d677f1e55a08ce926ac17"
   },
   {
    "file": "fig3_secondary.svg",
    "place": "main text",
    "drawn_from": "fig3_secondary",
-   "sha256": "a6e0b9c7c55a70da5237012a07ecb9f0265fdefd8ea00369b5bbed0c89f98514"
+   "sha256": "9c8a4eaddaa748aeedf0cf9628ca0ac4a26cf0fbce6465c6a7ddc0e6bff64be6"
   },
   {
    "file": "fig4_rates_by_exposure.png",
    "place": "main text",
    "drawn_from": "fig2_rates_by_exposure",
-   "sha256": "893e68966c05512843fbe954776e2af3d2d1becafe1bb3665900c616f9863224"
+   "sha256": "1f2dca7c49007ee21899eda08162b024c98b4fe19f412adb536e02d0736731d0"
   },
   {
    "file": "fig4_rates_by_exposure.svg",
    "place": "main text",
    "drawn_from": "fig2_rates_by_exposure",
-   "sha256": "3f08052bd94af5848fd6d1a2a661ca92e9215478fc885ad347b68d83109c87d1"
+   "sha256": "c3eec81f04457e18e40a450f66cfc1bfb4a8ec4cbc7ff5d69b0305985c0c33d9"
   },
   {
    "file": "figS1_forest.png",
    "place": "supplement",
    "drawn_from": "fig6_forest",
-   "sha256": "cb3551a60dbf27d78fa31826da48182a48221bfc47f0184cf631941b08f1973d"
+   "sha256": "45be62c3c04449862a87f01228d9610314b45c0a1cb1d4bb25b9bc31dd5fdcff"
   },
   {
    "file": "figS1_forest.svg",
    "place": "supplement",
    "drawn_from": "fig6_forest",
-   "sha256": "0f57f80178271cfaf0a2f39ba4c8e134d850b2a8a0f105b2ca3476e7ff941cf6"
+   "sha256": "9f4b5f8d5c473b89865b1d274280453ca8545054eee750321e98fd772ced4a1c"
   },
   {
    "file": "figS2_cost_of_defence.png",
    "place": "supplement",
    "drawn_from": "fig4_cost_of_defence",
-   "sha256": "423c133f9c05d9f3207fce5b3952bfbb4997fecbbb37e43bc75051fba829dbbd"
+   "sha256": "7dd66cd14d1a83d11a97cbebc3f56019d6e2da2fe52bb61d4f9cefa92086b1ec"
   },
   {
    "file": "figS2_cost_of_defence.svg",
    "place": "supplement",
    "drawn_from": "fig4_cost_of_defence",
-   "sha256": "e0cc3b0ad300ce5f74bf63876029704018377a7f2224ddcff5a879e84abd8238"
+   "sha256": "9fe5c8de2593bb65b351b46cf724224d300fbcbbbc9a8ac5ee9751c09a51c419"
   },
   {
    "file": "figS3_computation.png",
    "place": "supplement",
    "drawn_from": "fig5_computation",
-   "sha256": "1537341a19863a3a4226535bf9d545e8945bb764f95e4f4d910acc3286930479"
+   "sha256": "a45a4d00e8ec1a2748cccd433b2b1110f5487b1bdfd667a4d5c1ab27bf75445d"
   },
   {
    "file": "figS3_computation.svg",
    "place": "supplement",
    "drawn_from": "fig5_computation",
-   "sha256": "9170141d7dff648282950ead179030e890d02ac4509a6b48ccc651b70f7cd5f5"
+   "sha256": "d28cc99ea54908fb952c2e1eb5990d6369823faa055958100ef2ee676c10e388"
   },
   {
    "file": "figS4_template_only.png",
    "place": "supplement",
    "drawn_from": "fig7_template_only",
-   "sha256": "3c540881e6643b38993ae5f5d16cfabac96cb9ced4e96df22fd1353569c2f747"
+   "sha256": "9ff568354fc53160ba0401515de24c07785aa76975a24e9b5db59f34c9c9fc30"
   },
   {
    "file": "figS4_template_only.svg",
    "place": "supplement",
    "drawn_from": "fig7_template_only",
-   "sha256": "dec9f68a261213ff4e1c47ecfd111d0732344f1ee5dad7c6a4a845774696bb1c"
+   "sha256": "4e79941328c0b6aad8f4444cebaf9c38530cad4aeb2873ffa221c2e7f23ba464"
   }
  ]
 }

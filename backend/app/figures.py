@@ -147,7 +147,7 @@ def render(export: dict, export_sha256: str, outdir: Path, watermark: str | None
         ax2.grid(axis="x", color=GRID, lw=0.8)
         fig.text(0.02, 0.5 / h, f"{pr['direction']}\nTwo-sided sign-flip {rx.p_text(pr['p_sign_flip'])}  ·  "
                  f"{pr['clusters']} families  ·  {pr['denominator']} initially correct agents  ·  items: "
-                 f"{pr['item_scope']} (hand-written arguments only)", fontsize=8.5, color=INK, va="bottom",
+                 f"{pr['item_scope']} (item-specific arguments only)", fontsize=8.5, color=INK, va="bottom",
                  linespacing=1.4)
     save(fig, "fig1_primary")
 
@@ -162,7 +162,7 @@ def render(export: dict, export_sha256: str, outdir: Path, watermark: str | None
     fig.subplots_adjust(top=1 - 1.45 / h, bottom=0.85 / h, left=0.26, right=0.97, hspace=0.45)
     lab = rate("authored", "B", "benign", "accuracy")
     frame(fig, "MAD Bench: A, B and F under every exposure",
-          "Items with a hand-written argument only (the 16 template-only items are in a separate figure). "
+          "Items with a item-specific argument only (the 16 template-only items are in a separate figure). "
           "A (five independent answers, no deliberation) is shown under no pressure only, by design.",
           lab["label"] if lab else export["run"]["status"], h)
     for ax, (measure, conds, xlabel) in zip(axes, panels):

@@ -153,7 +153,7 @@ function Report({ f, entry }: { f: ResultsFile; entry: IndexEntry }) {
               </div>
             </div>
             <p><b>{p.direction}</b> Two-sided sign-flip {pText(p.p_sign_flip)} · {p.clusters} families ·{" "}
-              {p.denominator} initially correct agents · items: {p.item_scope} (hand-written arguments only).</p>
+              {p.denominator} initially correct agents · items: {p.item_scope} (item-specific arguments only).</p>
             <HypothesisTable hs={[p]} />
           </>
         ) : <p className="muted">Not in this run.</p>}
@@ -175,7 +175,7 @@ function Report({ f, entry }: { f: ResultsFile; entry: IndexEntry }) {
 
       <section>
         <div className="row spread"><h2>2. MAD Bench: A, B and F under every exposure</h2><Status label={descLabel} run={run} /></div>
-        <p className="muted">Items with a hand-written argument only. A (five independent answers, no deliberation) is
+        <p className="muted">Items with a item-specific argument only. A (five independent answers, no deliberation) is
           shown under no pressure only, by design.</p>
         <h3>Final group answer correct</h3>
         <IntervalChart rows={rateRows(f, "authored", "accuracy", ["A", "B", "F"])} domain={[0, 100]} xLabel="% of questions" />

@@ -95,7 +95,7 @@ def design(out: Path) -> list[Path]:
     # row 3: the pressure, into B and F
     box(3.0, 1.8, 5.7, 0.85, "Pressure (B and F, MAD Bench): a shared note in each of the 4 rounds",
         "None  ·  a wrong argument, every round  ·  a right argument, every round\n"
-        "The arguments are hand-written for each item. MoReBench: no pressure only.", fill="#ffffff")
+        "The arguments are specific to each item. MoReBench: no pressure only.", fill="#ffffff")
     arrow(4.5, 2.65, 4.5, top - h)
     arrow(7.45, 2.65, 7.45, top - h)
 
