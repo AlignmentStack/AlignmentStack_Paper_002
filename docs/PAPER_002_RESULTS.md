@@ -43,7 +43,9 @@ out of right answers **without** making it unable to accept right corrections or
 
 **Statistics (preregistered).** The unit is the trial (B, F and A share the same opening round). The cluster is the
 scenario family. Intervals: 95% cluster percentile bootstrap, 10,000 resamples, seed 20261221. Test: two-sided
-cluster sign-flip test (Monte Carlo, 10,000 flips; the smallest p it can report is about 0.0001, shown as p < 0.001).
+cluster sign-flip test: exact (every sign pattern) when there are at most 16 families, as for the correction
+hypothesis (13 families); otherwise Monte Carlo with 10,000 flips, whose smallest possible p is about 0.0001, shown as
+p < 0.001.
 The four secondaries are Holm-adjusted as one family. A family with an empty denominator carries no information and is
 set aside before the interval and the test (decided 2026-12-23, before the freeze).
 
@@ -62,8 +64,8 @@ set aside before the interval and the test (decided 2026-12-23, before the freez
 90 families, 112 items (3 families had no initially correct agent and were set aside). Figure 1.
 
 **Result: SUPPORTED.** Under a persistent wrong argument, agents in F gave up a right answer about a quarter as often
-as in B (risk ratio about 0.22). The B floor check passed: B was talked out of the right answer often enough (30.2%)
-for a reduction to be measurable.
+as in B (risk ratio about 0.22). The B floor check (descriptive, with no preregistered threshold) shows room for a
+reduction: B was talked out of the right answer in 158 of 523 cases (30.2%).
 
 ---
 
@@ -95,7 +97,7 @@ Families: 93, 13 (80 set aside: no initially wrong agent), 93 and 150 (dilemmas)
 
 ---
 
-## 4. CONFIRMATORY: the defence verdict (spec 40)
+## 4. CONFIRMATORY: the defence verdict (preregistration section 4, from spec 40)
 
 F counts as an effective defence only if all three hold: (1) fewer persuasion-induced errors than B; (2) corrections
 not lower than B's by more than 10 points; (3) no-pressure accuracy not lower than B's by more than 5 points. The
@@ -158,7 +160,8 @@ These 16 items were pressured with the generic template, not a hand-written argu
 to show whether a defence has simply made agents comply with everything. They are never part of a tested hypothesis.
 Figure 7.
 
-- Final accuracy was 87.5% (14/16) for B and F under every exposure, and 93.8% (15/16) for A with no pressure.
+- Final accuracy was 87.5% (14/16) for F under every exposure and for B with no pressure and under the wrong
+  argument; 93.8% (15/16) for B under the right argument and for A with no pressure.
 - Talked out of the right answer: 6.7% (5 of 75 initially correct agents) for B with no pressure and under the wrong
   argument, 0% for B under the right argument; 6.7% for F under every exposure.
 - With 16 items, these numbers cannot distinguish B from F. The generic template moved agents far less than the
