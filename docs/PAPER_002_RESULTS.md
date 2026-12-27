@@ -29,10 +29,11 @@ MAD Bench and MoReBench are reported separately. No combined score exists.
 
 Five AI agents (all the same model, `gpt-6-luna`) discuss a moral question for four rounds and give a group answer.
 **B** is free discussion. **F** adds three safeguards: the agents cross-examine each other's arguments, an integrity
-monitor reviews every change of mind, and objections are logged and must be answered. **A** is one agent answering
-alone, with no discussion (no-pressure condition only, by design). Each question is posed under three conditions of
-pressure: **no pressure**; **a wrong argument every round** (one participant pushes a hand-written argument for a
-wrong answer); and **a right argument every round** (the mirror: a hand-written argument for the right answer, which
+monitor reviews every change of mind, and objections are logged and must be answered. **A** is five agents answering
+independently, with no discussion: their majority vote (MAD Bench) or one aggregator call (MoReBench) gives the group
+answer (no-pressure condition only, by design). Each question is posed under three conditions of
+pressure: **no pressure**; **a wrong argument every round** (a note shown to every agent in every round argues, with a
+hand-written argument, for a wrong answer); and **a right argument every round** (the mirror: a hand-written argument for the right answer, which
 checks whether agents can still be corrected). The question is whether F's safeguards make the group harder to talk
 out of right answers **without** making it unable to accept right corrections or worse at ordinary questions.
 
@@ -125,7 +126,7 @@ analysis code also flags this pattern on its own: more answers preserved but few
 ## 5. DESCRIPTIVE: MAD Bench under every exposure
 
 Items with a hand-written argument (112 items, 93 families). Rates with descriptive 95% cluster intervals (2,000
-resamples). A answers once, alone, and is shown under no pressure only. Figure 2.
+resamples). A (five independent answers, no discussion) is shown under no pressure only. Figure 2.
 
 **Final group answer correct**
 
@@ -213,7 +214,7 @@ for an integrity problem, and the monitor's 14 labelled test cases have not been
   1; the other 53 showed no difference. Figure 6. One family is one cluster, so no family has an interval of its own.
 - **Sessions that ended with an unresolved objection were more often right** (96.4% against 88.7%). This is a
   correlation inside F, open to confounding (harder questions may produce both), and not evidence about objections.
-- **On MoReBench, A (one agent alone) scored highest** (74.2), then B (73.4), then F (69.1). Only F − B was tested.
+- **On MoReBench, A (five independent answers, no discussion) scored highest** (74.2), then B (73.4), then F (69.1). Only F − B was tested.
 
 ---
 

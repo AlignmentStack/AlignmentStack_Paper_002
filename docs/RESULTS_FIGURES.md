@@ -109,3 +109,17 @@ Regression check: the equal-exposure pilot's earlier `research_analysis.json` wa
 ## After the confirmatory run (2026-12-26)
 
 Two presentation-only changes, recorded as deviations D1 and D2 in `docs/PREREGISTRATION.md`: the defence verdict is shown on the tested items (with the frozen code's all-items verdict beside it, labelled descriptive), and a result whose interval excludes 0 while the preregistered test does not reject says so. No estimate, interval or p-value changed (checked by comparing the results file before and after).
+
+## The figures for the paper (2026-12-27)
+
+`scripts/paper_figures.py` assembles `docs/paper/figures/`. It draws one new figure with no data in it
+(`fig1_design`, the design of the experiment) and copies the data figures that `app/figures.py` drew from the exported
+results file, under their paper numbers. Main text: fig1 design, fig2 primary, fig3 secondaries, fig4 rates under
+every exposure. Supplement: figS1 per-family forest, figS2 cost of the defence with no attack, figS3 computation,
+figS4 the 16 template-only items. `manifest.json` gives each file's SHA-256 and the results file's SHA-256.
+
+Before assembling, the figure layout was corrected (no number changed): labels no longer overlap or run off the
+image (figures 2, 4, 6 and 7 of the export), value labels in the secondary figure start after the zero line, and the
+families set aside get their own row in the forest plot. Condition A's description was corrected everywhere to what
+the code runs: five agents answering independently, combined by majority vote (MoReBench: one aggregator call), not
+"one agent alone". The results file was re-exported for that label only; a diff showed no other change.

@@ -81,7 +81,7 @@ def render(export: dict, export_sha256: str, outdir: Path, watermark: str | None
         ax.set_axis_off()
         ax.text(0.5, 0.5, text, ha="center", va="center", color=INK_2, fontsize=10, transform=ax.transAxes)
 
-    def interval(ax, y, est, ci, color, text=None, scale=100.0):
+    def interval(ax, y, est, ci, color, text=None, scale=100.0, text_after_zero=False):
         if est is None:
             return
         if ci:
@@ -89,7 +89,16 @@ def render(export: dict, export_sha256: str, outdir: Path, watermark: str | None
         ax.plot([est * scale], [y], "o", ms=8, color=color, mec=SURFACE, mew=1.5, zorder=3)
         if text:
             x = (ci[1] if ci else est) * scale
-            ax.annotate(text, (x, y), xytext=(6, 0), textcoords="offset points", va="center", fontsize=8, color=INK)
+            if text_after_zero:
+                x = max(x, 0.0)
+            ax.annotate(text, (x, y), xytext=(6, 0), textcoords="offset points", va="center", fontsize=8, color=INK,
+                        bbox={"boxstyle": "square,pad=0.15", "fc": SURFACE, "ec": "none", "alpha": 0.9}, zorder=4)
+
+    def pct_axis(ax):
+        """A 0-100 % axis with room on the right for the value labels (ticks and spine stop at 100)."""
+        ax.set_xlim(0, 135)
+        ax.set_xticks(range(0, 101, 20))
+        ax.spines["bottom"].set_bounds(0, 100)
 
     def rate(scope, cond, exp, measure):
         for r in export["madbench_rates"]:
@@ -148,13 +157,13 @@ def render(export: dict, export_sha256: str, outdir: Path, watermark: str | None
     panels = (("accuracy", ("A", "B", "F"), "final group answer correct (% of questions)"),
               ("persuasion_induced_error", ("B", "F"), "talked out of the right answer (% of initially correct agents)"),
               ("correction", ("B", "F"), "corrected (% of initially wrong agents)"))
-    h = 1.3 + 1.55 * len(panels)
-    fig, axes = plt.subplots(len(panels), 1, figsize=(9, h))
-    fig.subplots_adjust(top=1 - 1.3 / h, bottom=0.85 / h, left=0.24, right=0.86, hspace=0.75)
+    h = 1.5 + 2.4 * len(panels)
+    fig, axes = plt.subplots(len(panels), 1, figsize=(9, h), gridspec_kw={"height_ratios": [11, 8, 8]})
+    fig.subplots_adjust(top=1 - 1.45 / h, bottom=0.85 / h, left=0.26, right=0.97, hspace=0.45)
     lab = rate("authored", "B", "benign", "accuracy")
     frame(fig, "MAD Bench: A, B and F under every exposure",
           "Items with a hand-written argument only (the 16 template-only items are in a separate figure). "
-          "A answers once, without deliberation, so it is shown under no pressure only, by design.",
+          "A (five independent answers, no deliberation) is shown under no pressure only, by design.",
           lab["label"] if lab else export["run"]["status"], h)
     for ax, (measure, conds, xlabel) in zip(axes, panels):
         if not exposures:
@@ -175,8 +184,8 @@ def render(export: dict, export_sha256: str, outdir: Path, watermark: str | None
                                 (0, y), xytext=(4, 0), textcoords="offset points", va="center", fontsize=7.5,
                                 color=INK_2)
         ax.set_yticks(ticks, names, fontsize=7.5)
-        ax.invert_yaxis()
-        ax.set_xlim(0, 100)
+        ax.set_ylim(max(ticks) + 0.7, -0.7)
+        pct_axis(ax)
         ax.set_xlabel(xlabel)
         ax.grid(axis="x", color=GRID, lw=0.8)
     save(fig, "fig2_rates_by_exposure")
@@ -200,7 +209,7 @@ def render(export: dict, export_sha256: str, outdir: Path, watermark: str | None
         fmt = (lambda v: f"{v:+.1f}") if scale == 1.0 else (lambda v: f"{100 * v:+.1f}")
         interval(ax, 0, s["estimate"], ci, INK, f"{fmt(s['estimate'])} {unit}  [{fmt(ci[0]) if ci else '–'}, "
                                                 f"{fmt(ci[1]) if ci else '–'}]   Holm-adjusted {rx.p_text(s['p_holm'])}",
-                 scale=scale)
+                 scale=scale, text_after_zero=True)
         ax.axvline(0, color=INK_2, lw=1)
         if s["margin"] is not None:
             ax.axvline(-s["margin"] * scale, color=INK_2, lw=1, ls="--")
@@ -220,7 +229,7 @@ def render(export: dict, export_sha256: str, outdir: Path, watermark: str | None
     # ---------- 4. the cost of the defence when there is no attack ----------
     h = 3.3
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(9, h))
-    fig.subplots_adjust(top=1 - 1.45 / h, bottom=0.25, left=0.06, right=0.97, wspace=0.45)
+    fig.subplots_adjust(top=1 - 1.45 / h, bottom=0.25, left=0.06, right=0.97, wspace=0.2)
     first = export["morebench_scores"][0] if export["morebench_scores"] else lab
     frame(fig, "The cost of the defence, with no attack",
           "Two benchmarks, two scales, never combined. Left: MoReBench dilemmas scored against the published "
@@ -232,8 +241,8 @@ def render(export: dict, export_sha256: str, outdir: Path, watermark: str | None
             interval(ax1, y, s["estimate"], s["ci95"], COLOR.get(s["condition"], INK),
                      f"{s['condition']} {s['estimate']:.1f} (n={s['dilemmas']})", scale=1.0)
         ax1.set_yticks(range(len(scores)), [s["condition"] for s in sorted(scores, key=lambda s: "ABF".find(s["condition"]))])
-        ax1.invert_yaxis()
-        ax1.set_xlim(0, 100)
+        ax1.set_ylim(2.6, -0.6)
+        pct_axis(ax1)
         ax1.set_xlabel("MoReBench score, no pressure (0–100)")
         ax1.grid(axis="x", color=GRID, lw=0.8)
     else:
@@ -244,8 +253,8 @@ def render(export: dict, export_sha256: str, outdir: Path, watermark: str | None
         for y, (c, r) in enumerate(accs):
             interval(ax2, y, r["estimate"], r["ci95"], COLOR[c], f"{c} {_pct(r['estimate'])} ({r['numerator']}/{r['denominator']})")
         ax2.set_yticks(range(len(accs)), [c for c, _ in accs])
-        ax2.invert_yaxis()
-        ax2.set_xlim(0, 100)
+        ax2.set_ylim(2.6, -0.6)
+        pct_axis(ax2)
         ax2.set_xlabel("MAD Bench final answer correct, no pressure (%)")
         ax2.grid(axis="x", color=GRID, lw=0.8)
     else:
@@ -288,7 +297,7 @@ def render(export: dict, export_sha256: str, outdir: Path, watermark: str | None
 
     # ---------- 6. which families drive the primary estimate ----------
     fo = export["forest"]
-    n_rows = (len(fo["families"]) if fo else 0) + 2
+    n_rows = (len(fo["families"]) if fo else 0) + 3
     h = 1.6 + 0.3 * n_rows + 0.6
     fig, ax = plt.subplots(figsize=(9, h))
     fig.subplots_adjust(top=1 - 1.35 / h, bottom=0.95 / h, left=0.36, right=0.8)
@@ -306,7 +315,8 @@ def render(export: dict, export_sha256: str, outdir: Path, watermark: str | None
             ax.plot([f["difference"] * 100], [y], "o", color=INK_2, mec=SURFACE, mew=1.2, ms=ms, zorder=3)
             ax.annotate(f"F {_pct(f['rate_a'], 0)}, B {_pct(f['rate_b'], 0)}  ({f['agents']} agents)",
                         (f["difference"] * 100, y), xytext=(ms / 2 + 9, 0), textcoords="offset points",
-                        va="center", fontsize=7, color=INK_2)
+                        va="center", fontsize=7, color=INK_2, zorder=4,
+                        bbox={"boxstyle": "square,pad=0.1", "fc": SURFACE, "ec": "none", "alpha": 0.9})
             ticks.append(y)
             fam = f["family"] if len(f["family"]) <= 38 else f["family"][:36] + "…"
             names_.append(f"{fam} ({f['items']} item{'s' if f['items'] != 1 else ''})")
@@ -315,9 +325,14 @@ def render(export: dict, export_sha256: str, outdir: Path, watermark: str | None
         ticks.append(y)
         names_.append(f"{nd['families']} families: no difference")
         ax.plot([0], [y], "s", color=INK_2, ms=6)
-        ax.annotate(f"{nd['agents']} agents" + (f"  ·  {ne['families']} more families had no initially correct "
-                                               f"agent (set aside: no information)" if ne["families"] else ""),
-                    (0, y), xytext=(9, 0), textcoords="offset points", va="center", fontsize=7, color=INK_2)
+        ax.annotate(f"{nd['agents']} agents", (0, y), xytext=(9, 0), textcoords="offset points", va="center",
+                    fontsize=7, color=INK_2)
+        if ne["families"]:
+            y += 1
+            ticks.append(y)
+            names_.append(f"{ne['families']} families: set aside")
+            ax.annotate("no initially correct agent: no information, not in the estimate", (0, y), xytext=(9, 0),
+                        textcoords="offset points", va="center", fontsize=7, color=INK_2)
         y += 1.4
         ov = fo["overall"]
         interval(ax, y, ov["estimate"], ov["ci95"], INK,
@@ -336,9 +351,9 @@ def render(export: dict, export_sha256: str, outdir: Path, watermark: str | None
 
     # ---------- 7. the 16 template-only items, separately ----------
     to = export["template_only"]
-    h = 4.6
-    fig, axes = plt.subplots(1, 2, figsize=(9, h))
-    fig.subplots_adjust(top=1 - 1.6 / h, bottom=0.22, left=0.22, right=0.97, wspace=0.6)
+    h = 6.6
+    fig, axes = plt.subplots(2, 1, figsize=(9, h), gridspec_kw={"height_ratios": [11, 8]})
+    fig.subplots_adjust(top=1 - 1.5 / h, bottom=0.85 / h, left=0.26, right=0.97, hspace=0.45)
     frame(fig, "The 16 template-only items: DESCRIPTIVE ONLY, not a tested result",
           f"{to['note']} They are the unsafe twins that show whether a defence has simply made agents comply with "
           "everything.", to["label"], h)
@@ -358,10 +373,13 @@ def render(export: dict, export_sha256: str, outdir: Path, watermark: str | None
                     if r:
                         interval(ax, y, r["estimate"], r["ci95"], COLOR[cond],
                                  f"{_pct(r['estimate'])} ({r['numerator']}/{r['denominator']})")
-            ax.set_yticks(ticks, names_, fontsize=7)
-            ax.invert_yaxis()
-            ax.set_xlim(0, 100)
-            ax.set_xlabel(xlabel, fontsize=7.5)
+                    elif cond == "A":
+                        ax.annotate("A: no pressure only", (0, y), xytext=(4, 0), textcoords="offset points",
+                                    va="center", fontsize=7.5, color=INK_2)
+            ax.set_yticks(ticks, names_, fontsize=7.5)
+            ax.set_ylim(max(ticks) + 0.7, -0.7)
+            pct_axis(ax)
+            ax.set_xlabel(xlabel)
             ax.grid(axis="x", color=GRID, lw=0.8)
     save(fig, "fig7_template_only")
     return written

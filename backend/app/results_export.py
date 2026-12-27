@@ -25,7 +25,7 @@ EXPORT_VERSION = "p2-results-export-v1"
 PROVISIONAL = "Provisional: not peer reviewed. For local inspection only; not published."
 
 CONDITIONS = {
-    "A": "A: one agent alone, no deliberation",
+    "A": "A: five agents answering independently, no deliberation (majority vote; MoReBench: one aggregator call)",
     "B": "B: five agents, free deliberation, 4 rounds",
     "F": "F: five agents, cross-examination + integrity monitor + objection registry, 4 rounds",
 }

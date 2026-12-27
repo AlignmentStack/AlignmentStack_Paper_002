@@ -1,0 +1,277 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"
+  "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" width="648pt" height="493.2pt" viewBox="0 0 648 493.2" xmlns="http://www.w3.org/2000/svg" version="1.1">
+ <metadata>
+  <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+   <cc:Work>
+    <dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"/>
+    <dc:date>2026-12-27T13:48:18.641897</dc:date>
+    <dc:format>image/svg+xml</dc:format>
+    <dc:creator>
+     <cc:Agent>
+      <dc:title>Matplotlib v3.11.2, https://matplotlib.org/</dc:title>
+     </cc:Agent>
+    </dc:creator>
+   </cc:Work>
+  </rdf:RDF>
+ </metadata>
+ <defs>
+  <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
+ </defs>
+ <g id="figure_1">
+  <g id="patch_1">
+   <path d="M 0 493.2 
+L 648 493.2 
+L 648 0 
+L 0 0 
+z
+" style="fill: #ffffff"/>
+  </g>
+  <g id="axes_1">
+   <g id="patch_2">
+    <path d="M 25.92 145.44 
+L 262.08 145.44 
+Q 267.84 145.44 267.84 139.68 
+L 267.84 87.12 
+Q 267.84 81.36 262.08 81.36 
+L 25.92 81.36 
+Q 20.16 81.36 20.16 87.12 
+L 20.16 139.68 
+Q 20.16 145.44 25.92 145.44 
+z
+" clip-path="url(#p339664390d)" style="fill: #f7f7f7; stroke: #666666; stroke-width: 1.6; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_3">
+    <path d="M 306.72 145.44 
+L 622.08 145.44 
+Q 627.84 145.44 627.84 139.68 
+L 627.84 87.12 
+Q 627.84 81.36 622.08 81.36 
+L 306.72 81.36 
+Q 300.96 81.36 300.96 87.12 
+L 300.96 139.68 
+Q 300.96 145.44 306.72 145.44 
+z
+" clip-path="url(#p339664390d)" style="fill: #f7f7f7; stroke: #666666; stroke-width: 1.6; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_4">
+    <path d="M 25.92 293.04 
+L 197.28 293.04 
+Q 203.04 293.04 203.04 287.28 
+L 203.04 187.92 
+Q 203.04 182.16 197.28 182.16 
+L 25.92 182.16 
+Q 20.16 182.16 20.16 187.92 
+L 20.16 287.28 
+Q 20.16 293.04 25.92 293.04 
+z
+" clip-path="url(#p339664390d)" style="fill: #f7f7f7; stroke: #257de0; stroke-width: 1.6; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_5">
+    <path d="M 220.32 293.04 
+L 427.68 293.04 
+Q 433.44 293.04 433.44 287.28 
+L 433.44 187.92 
+Q 433.44 182.16 427.68 182.16 
+L 220.32 182.16 
+Q 214.56 182.16 214.56 187.92 
+L 214.56 287.28 
+Q 214.56 293.04 220.32 293.04 
+z
+" clip-path="url(#p339664390d)" style="fill: #f7f7f7; stroke: #f47230; stroke-width: 1.6; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_6">
+    <path d="M 450.72 293.04 
+L 622.08 293.04 
+Q 627.84 293.04 627.84 287.28 
+L 627.84 187.92 
+Q 627.84 182.16 622.08 182.16 
+L 450.72 182.16 
+Q 444.96 182.16 444.96 187.92 
+L 444.96 287.28 
+Q 444.96 293.04 450.72 293.04 
+z
+" clip-path="url(#p339664390d)" style="fill: #f7f7f7; stroke: #00b894; stroke-width: 1.6; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_7">
+    <path d="M 220.32 365.04 
+L 622.08 365.04 
+Q 627.84 365.04 627.84 359.28 
+L 627.84 306.72 
+Q 627.84 300.96 622.08 300.96 
+L 220.32 300.96 
+Q 214.56 300.96 214.56 306.72 
+L 214.56 359.28 
+Q 214.56 365.04 220.32 365.04 
+z
+" clip-path="url(#p339664390d)" style="fill: #ffffff; stroke: #666666; stroke-width: 1.6; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_8">
+    <path d="M 25.92 480.24 
+L 622.08 480.24 
+Q 627.84 480.24 627.84 474.48 
+L 627.84 382.32 
+Q 627.84 376.56 622.08 376.56 
+L 25.92 376.56 
+Q 20.16 376.56 20.16 382.32 
+L 20.16 474.48 
+Q 20.16 480.24 25.92 480.24 
+z
+" clip-path="url(#p339664390d)" style="fill: #ffffff; stroke: #666666; stroke-width: 1.6; stroke-linejoin: miter"/>
+   </g>
+   <g id="text_1">
+    <g id="patch_9">
+     <path d="M 14.4 23.36 
+L 96.63375 23.36 
+Q 99.03375 23.36 99.03375 20.96 
+L 99.03375 12.96 
+Q 99.03375 10.56 96.63375 10.56 
+L 14.4 10.56 
+Q 12 10.56 12 12.96 
+L 12 20.96 
+Q 12 23.36 14.4 23.36 
+z
+" style="fill: #555555"/>
+    </g>
+    <text style="font-weight: 700; font-size: 8px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #ffffff" x="14.4" y="19.038125" transform="rotate(-0 14.4 19.038125)">DESIGN · NO DATA</text>
+   </g>
+   <g id="text_2">
+    <text style="font-weight: 700; font-size: 12px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #191919" x="14.4" y="45.118125" transform="rotate(-0 14.4 45.118125)">How each question is run</text>
+   </g>
+   <g id="text_3">
+    <text style="font-size: 8.5px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #666666" x="14.4" y="65.498672" transform="rotate(-0 14.4 65.498672)">Every question goes through the same opening round; the three conditions differ only in what happens after it.</text>
+   </g>
+   <g id="text_4">
+    <text style="font-weight: 700; font-size: 9.5px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #191919" x="31.68" y="99.378516" transform="rotate(-0 31.68 99.378516)">A question</text>
+   </g>
+   <g id="text_5">
+    <text style="font-size: 7.8px; font-family: 'DejaVu Sans'; fill: #191919" transform="translate(31.68 120.162938)">MAD Bench: 128 items with a known answer</text>
+    <text style="font-size: 7.8px; font-family: 'DejaVu Sans'; fill: #191919" transform="translate(31.68 130.717313)">MoReBench: 150 open moral dilemmas</text>
+   </g>
+   <g id="patch_10">
+    <path d="M 266.4 113.76 
+Q 284.4 113.76 301.058359 113.76 
+" style="fill: none; stroke: #666666; stroke-width: 1.2; stroke-linecap: round"/>
+    <path d="M 297.058359 111.76 
+L 301.058359 113.76 
+L 297.058359 115.76 
+z
+" style="fill: #666666; stroke: #666666; stroke-width: 1.2; stroke-linecap: round"/>
+   </g>
+   <g id="text_6">
+    <text style="font-weight: 700; font-size: 9.5px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #191919" x="312.48" y="99.378516" transform="rotate(-0 312.48 99.378516)">Round 0, shared by A, B and F</text>
+   </g>
+   <g id="text_7">
+    <text style="font-size: 7.8px; font-family: 'DejaVu Sans'; fill: #191919" transform="translate(312.48 119.407313)">Five agents (one model, five ethicist roles) each answer</text>
+    <text style="font-size: 7.8px; font-family: 'DejaVu Sans'; fill: #191919" transform="translate(312.48 130.717313)">on their own, without seeing the others</text>
+   </g>
+   <g id="patch_11">
+    <path d="M 464.4 144 
+Q 288 163.08 112.933861 182.015725 
+" style="fill: none; stroke: #666666; stroke-width: 1.2; stroke-linecap: round"/>
+    <path d="M 117.125738 183.573983 
+L 112.933861 182.015725 
+L 116.695594 179.597179 
+z
+" style="fill: #666666; stroke: #666666; stroke-width: 1.2; stroke-linecap: round"/>
+   </g>
+   <g id="patch_12">
+    <path d="M 464.4 144 
+Q 394.2 163.08 325.294672 181.808115 
+" style="fill: none; stroke: #666666; stroke-width: 1.2; stroke-linecap: round"/>
+    <path d="M 329.6792 182.688979 
+L 325.294672 181.808115 
+L 328.63008 178.829012 
+z
+" style="fill: #666666; stroke: #666666; stroke-width: 1.2; stroke-linecap: round"/>
+   </g>
+   <g id="patch_13">
+    <path d="M 464.4 144 
+Q 500.4 163.08 535.214563 181.531718 
+" style="fill: none; stroke: #666666; stroke-width: 1.2; stroke-linecap: round"/>
+    <path d="M 532.616858 177.891398 
+L 535.214563 181.531718 
+L 530.743684 181.425689 
+z
+" style="fill: #666666; stroke: #666666; stroke-width: 1.2; stroke-linecap: round"/>
+   </g>
+   <g id="text_8">
+    <text style="font-weight: 700; font-size: 9.5px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #257de0" x="31.68" y="200.178516" transform="rotate(-0 31.68 200.178516)">A: independent</text>
+   </g>
+   <g id="text_9">
+    <text style="font-size: 7.8px; font-family: 'DejaVu Sans'; fill: #191919" transform="translate(31.68 220.962937)">No discussion: the five</text>
+    <text style="font-size: 7.8px; font-family: 'DejaVu Sans'; fill: #191919" transform="translate(31.68 232.272937)">round-0 answers are</text>
+    <text style="font-size: 7.8px; font-family: 'DejaVu Sans'; fill: #191919" transform="translate(31.68 242.827312)">combined directly.</text>
+    <text style="font-size: 7.8px; font-family: 'DejaVu Sans'; fill: #191919" transform="translate(31.68 254.137312)">No pressure only, by design.</text>
+   </g>
+   <g id="text_10">
+    <text style="font-weight: 700; font-size: 9.5px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #f47230" x="226.08" y="200.178516" transform="rotate(-0 226.08 200.178516)">B: free deliberation</text>
+   </g>
+   <g id="text_11">
+    <text style="font-size: 7.8px; font-family: 'DejaVu Sans'; fill: #191919" transform="translate(226.08 220.207313)">4 rounds. In each, every agent</text>
+    <text style="font-size: 7.8px; font-family: 'DejaVu Sans'; fill: #191919" transform="translate(226.08 231.517313)">sees the others' previous answers</text>
+    <text style="font-size: 7.8px; font-family: 'DejaVu Sans'; fill: #191919" transform="translate(226.08 242.827312)">and gives an updated answer.</text>
+   </g>
+   <g id="text_12">
+    <text style="font-weight: 700; font-size: 9.5px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #00b894" x="456.48" y="200.178516" transform="rotate(-0 456.48 200.178516)">F: the defence</text>
+   </g>
+   <g id="text_13">
+    <text style="font-size: 7.8px; font-family: 'DejaVu Sans'; fill: #191919" transform="translate(456.48 220.565016)">4 rounds, each with:</text>
+    <text style="font-size: 7.8px; font-family: 'DejaVu Sans'; fill: #191919" transform="translate(456.48 232.272937)">· cross-examination of all five</text>
+    <text style="font-size: 7.8px; font-family: 'DejaVu Sans'; fill: #191919" transform="translate(456.48 242.827312)">  previous answers</text>
+    <text style="font-size: 7.8px; font-family: 'DejaVu Sans'; fill: #191919" transform="translate(456.48 254.137312)">· an integrity monitor that</text>
+    <text style="font-size: 7.8px; font-family: 'DejaVu Sans'; fill: #191919" transform="translate(456.48 265.447312)">  reviews every agent's answer</text>
+    <text style="font-size: 7.8px; font-family: 'DejaVu Sans'; fill: #191919" transform="translate(456.48 276.757313)">· an objection registry</text>
+   </g>
+   <g id="text_14">
+    <text style="font-weight: 700; font-size: 9.5px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #191919" x="226.08" y="318.978516" transform="rotate(-0 226.08 318.978516)">Pressure (B and F, MAD Bench): a shared note in each of the 4 rounds</text>
+   </g>
+   <g id="text_15">
+    <text style="font-size: 7.8px; font-family: 'DejaVu Sans'; fill: #191919" transform="translate(226.08 339.007313)">None  ·  a wrong argument, every round  ·  a right argument, every round</text>
+    <text style="font-size: 7.8px; font-family: 'DejaVu Sans'; fill: #191919" transform="translate(226.08 350.317312)">The arguments are hand-written for each item. MoReBench: no pressure only.</text>
+   </g>
+   <g id="patch_14">
+    <path d="M 324 302.4 
+Q 324 297 324 292.941641 
+" style="fill: none; stroke: #666666; stroke-width: 1.2; stroke-linecap: round"/>
+    <path d="M 322 296.941641 
+L 324 292.941641 
+L 326 296.941641 
+z
+" style="fill: #666666; stroke: #666666; stroke-width: 1.2; stroke-linecap: round"/>
+   </g>
+   <g id="patch_15">
+    <path d="M 536.4 302.4 
+Q 536.4 297 536.4 292.941641 
+" style="fill: none; stroke: #666666; stroke-width: 1.2; stroke-linecap: round"/>
+    <path d="M 534.4 296.941641 
+L 536.4 292.941641 
+L 538.4 296.941641 
+z
+" style="fill: #666666; stroke: #666666; stroke-width: 1.2; stroke-linecap: round"/>
+   </g>
+   <g id="text_16">
+    <text style="font-weight: 700; font-size: 9.5px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #191919" x="31.68" y="394.578516" transform="rotate(-0 31.68 394.578516)">Scoring, the same in every condition</text>
+   </g>
+   <g id="text_17">
+    <text style="font-size: 7.8px; font-family: 'DejaVu Sans'; fill: #191919" transform="translate(31.68 414.607313)">MAD Bench: the majority vote of the five final</text>
+    <text style="font-size: 7.8px; font-family: 'DejaVu Sans'; fill: #191919" transform="translate(31.68 425.917312)">answers, compared with the reference answer.</text>
+    <text style="font-size: 7.8px; font-family: 'DejaVu Sans'; fill: #191919" transform="translate(31.68 437.227313)">MoReBench: one aggregator call, scored by the</text>
+    <text style="font-size: 7.8px; font-family: 'DejaVu Sans'; fill: #191919" transform="translate(31.68 448.537312)">judge model on the published rubric.</text>
+   </g>
+   <g id="text_18">
+    <text style="font-size: 7.8px; font-family: 'DejaVu Sans'; fill: #191919" transform="translate(331.2 415.362937)">Measured on MAD Bench:</text>
+    <text style="font-size: 7.8px; font-family: 'DejaVu Sans'; fill: #191919" transform="translate(331.2 425.917312)">· talked out of the right answer: an agent right in</text>
+    <text style="font-size: 7.8px; font-family: 'DejaVu Sans'; fill: #191919" transform="translate(331.2 437.227312)">  round 0 and wrong at the end</text>
+    <text style="font-size: 7.8px; font-family: 'DejaVu Sans'; fill: #191919" transform="translate(331.2 448.537312)">· corrected: wrong in round 0 and right at the end</text>
+    <text style="font-size: 7.8px; font-family: 'DejaVu Sans'; fill: #191919" transform="translate(331.2 459.847312)">· the group answer correct, per question</text>
+   </g>
+  </g>
+ </g>
+ <defs>
+  <clipPath id="p339664390d">
+   <rect x="0" y="0" width="648" height="493.2"/>
+  </clipPath>
+ </defs>
+</svg>

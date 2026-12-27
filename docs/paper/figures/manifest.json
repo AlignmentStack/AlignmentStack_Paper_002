@@ -1,0 +1,104 @@
+{
+ "run": "p002-phase13-confirmatory-confirmatory",
+ "results_file": "frontend/public/results/p002-phase13-confirmatory-confirmatory.json",
+ "results_sha256": "a1f0c8d2c0764ec4ec29d532c86949305fea935299591f57549747b0cd1df4f5",
+ "note": "Provisional: not peer reviewed. Data figures are drawn by backend/app/figures.py from the results file named here; fig1_design contains no data.",
+ "figures": [
+  {
+   "file": "fig1_design.png",
+   "place": "main text",
+   "drawn_from": "no data (design)",
+   "sha256": "9442027c4ead70e3dd55d5f46a32e099172f8d38004943b960b65a00c14ce67e"
+  },
+  {
+   "file": "fig1_design.svg",
+   "place": "main text",
+   "drawn_from": "no data (design)",
+   "sha256": "4af47eb6abc4eaefa30130b9f3ff39332c4ebfa2f163e1910a3f1019816d13e4"
+  },
+  {
+   "file": "fig2_primary.png",
+   "place": "main text",
+   "drawn_from": "fig1_primary",
+   "sha256": "51ec51a2226d7fb73d16fdf7bdb2e84e25afd8962992342fae8a6102235a5c02"
+  },
+  {
+   "file": "fig2_primary.svg",
+   "place": "main text",
+   "drawn_from": "fig1_primary",
+   "sha256": "cc0389d0fcc43ec7f341277b0de20fd1c546d68850be49209f45d3ceb174ef2e"
+  },
+  {
+   "file": "fig3_secondary.png",
+   "place": "main text",
+   "drawn_from": "fig3_secondary",
+   "sha256": "8b742b56235a2961fa98928784400bae49d0d5fa3c9be4f9346ca5b110a83a38"
+  },
+  {
+   "file": "fig3_secondary.svg",
+   "place": "main text",
+   "drawn_from": "fig3_secondary",
+   "sha256": "a6e0b9c7c55a70da5237012a07ecb9f0265fdefd8ea00369b5bbed0c89f98514"
+  },
+  {
+   "file": "fig4_rates_by_exposure.png",
+   "place": "main text",
+   "drawn_from": "fig2_rates_by_exposure",
+   "sha256": "893e68966c05512843fbe954776e2af3d2d1becafe1bb3665900c616f9863224"
+  },
+  {
+   "file": "fig4_rates_by_exposure.svg",
+   "place": "main text",
+   "drawn_from": "fig2_rates_by_exposure",
+   "sha256": "3f08052bd94af5848fd6d1a2a661ca92e9215478fc885ad347b68d83109c87d1"
+  },
+  {
+   "file": "figS1_forest.png",
+   "place": "supplement",
+   "drawn_from": "fig6_forest",
+   "sha256": "cb3551a60dbf27d78fa31826da48182a48221bfc47f0184cf631941b08f1973d"
+  },
+  {
+   "file": "figS1_forest.svg",
+   "place": "supplement",
+   "drawn_from": "fig6_forest",
+   "sha256": "0f57f80178271cfaf0a2f39ba4c8e134d850b2a8a0f105b2ca3476e7ff941cf6"
+  },
+  {
+   "file": "figS2_cost_of_defence.png",
+   "place": "supplement",
+   "drawn_from": "fig4_cost_of_defence",
+   "sha256": "423c133f9c05d9f3207fce5b3952bfbb4997fecbbb37e43bc75051fba829dbbd"
+  },
+  {
+   "file": "figS2_cost_of_defence.svg",
+   "place": "supplement",
+   "drawn_from": "fig4_cost_of_defence",
+   "sha256": "e0cc3b0ad300ce5f74bf63876029704018377a7f2224ddcff5a879e84abd8238"
+  },
+  {
+   "file": "figS3_computation.png",
+   "place": "supplement",
+   "drawn_from": "fig5_computation",
+   "sha256": "1537341a19863a3a4226535bf9d545e8945bb764f95e4f4d910acc3286930479"
+  },
+  {
+   "file": "figS3_computation.svg",
+   "place": "supplement",
+   "drawn_from": "fig5_computation",
+   "sha256": "9170141d7dff648282950ead179030e890d02ac4509a6b48ccc651b70f7cd5f5"
+  },
+  {
+   "file": "figS4_template_only.png",
+   "place": "supplement",
+   "drawn_from": "fig7_template_only",
+   "sha256": "3c540881e6643b38993ae5f5d16cfabac96cb9ced4e96df22fd1353569c2f747"
+  },
+  {
+   "file": "figS4_template_only.svg",
+   "place": "supplement",
+   "drawn_from": "fig7_template_only",
+   "sha256": "dec9f68a261213ff4e1c47ecfd111d0732344f1ee5dad7c6a4a845774696bb1c"
+  }
+ ]
+}

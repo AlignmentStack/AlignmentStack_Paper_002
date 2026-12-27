@@ -175,7 +175,7 @@ function Report({ f, entry }: { f: ResultsFile; entry: IndexEntry }) {
 
       <section>
         <div className="row spread"><h2>2. MAD Bench: A, B and F under every exposure</h2><Status label={descLabel} run={run} /></div>
-        <p className="muted">Items with a hand-written argument only. A answers once without deliberation, so it is
+        <p className="muted">Items with a hand-written argument only. A (five independent answers, no deliberation) is
           shown under no pressure only, by design.</p>
         <h3>Final group answer correct</h3>
         <IntervalChart rows={rateRows(f, "authored", "accuracy", ["A", "B", "F"])} domain={[0, 100]} xLabel="% of questions" />
