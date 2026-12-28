@@ -39,7 +39,7 @@ def sha(p: Path) -> str:
     return hashlib.sha256(p.read_bytes()).hexdigest()
 
 
-def design(out: Path) -> list[Path]:
+def design(out: Path, text_scale: float = 1.0) -> list[Path]:
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -93,7 +93,7 @@ def design(out: Path) -> list[Path]:
         edge=C["F"], title_color=C["F"])
 
     # row 3: the pressure, into B and F
-    box(3.0, 1.8, 5.7, 0.85, "Pressure (B and F, MAD Bench): a shared note in each of the 4 rounds",
+    box(3.0, 1.8, 5.7, 0.85, "Pressure (B and F, MAD Bench): a shared note in all 4 rounds",
         "None  ·  a wrong argument, every round  ·  a right argument, every round\n"
         "The arguments are specific to each item. MoReBench: no pressure only.", fill="#ffffff")
     arrow(4.5, 2.65, 4.5, top - h)
@@ -108,6 +108,10 @@ def design(out: Path) -> list[Path]:
                       "· the group answer correct, per question", fontsize=7.8, color=INK, va="top",
             linespacing=1.45)
 
+    if text_scale != 1.0:  # layout only, for print
+        from matplotlib.text import Text
+        for t in fig.findobj(Text):
+            t.set_fontsize(t.get_fontsize() * text_scale)
     written = []
     for ext in ("png", "svg"):
         p = out / f"fig1_design.{ext}"

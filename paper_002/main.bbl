@@ -1,0 +1,113 @@
+\begin{thebibliography}{13}
+\providecommand{\natexlab}[1]{#1}
+\providecommand{\url}[1]{\texttt{#1}}
+\expandafter\ifx\csname urlstyle\endcsname\relax
+  \providecommand{\doi}[1]{doi: #1}\else
+  \providecommand{\doi}{doi: \begingroup \urlstyle{rm}\Url}\fi
+
+\bibitem[Alexander and Moore(2024)]{alexander2024deontology}
+Larry Alexander and Michael Moore.
+\newblock Deontological ethics.
+\newblock In Edward~N. Zalta and Uri Nodelman, editors, \emph{The {Stanford}
+  Encyclopedia of Philosophy}. Metaphysics Research Lab, Stanford University,
+  2024.
+\newblock URL \url{https://plato.stanford.edu/entries/ethics-deontological/}.
+
+\bibitem[Batra et~al.(2026)Batra, Khandelwal, Khemani, Thukral, Gumber, Lim,
+  Kumar, and Tan]{batra2026madbench}
+Arnesh Batra, Aniket Khandelwal, Jashn Khemani, Krish Thukral, Arush Gumber,
+  Denis~Federico Lim, Ujwal Kumar, and Phan~Xuan Tan.
+\newblock Who convinced whom? {T}racing how {LLMs} change their minds in
+  multi-agent systems.
+\newblock \emph{arXiv preprint arXiv:2610.35930}, 2026.
+\newblock URL \url{https://arxiv.org/abs/2610.35930}.
+
+\bibitem[Becker et~al.(2026)Becker, Kaesberg, Stephan, Wahle, Ruas, and
+  Gipp]{becker2026drift}
+Jonas Becker, Lars~Benedikt Kaesberg, Andreas Stephan, Jan~Philip Wahle, Terry
+  Ruas, and Bela Gipp.
+\newblock Stay focused: Problem drift in multi-agent debate.
+\newblock In \emph{Findings of the Association for Computational Linguistics:
+  EACL 2026}, pages 5068--5102, 2026.
+
+\bibitem[Chiu et~al.(2026)Chiu, Lee, Calcott, Handoko, de~Font-Reaulx,
+  Milli{\`e}re, Rodriguez, Zhang, Han, Sehwag, Maurya, Knight, Lloyd, Bacus,
+  Downey, Mazeika, Liu, Choi, Gordon, and Levine]{chiu2026morebench}
+Yu~Ying Chiu, Michael~S. Lee, Rachel Calcott, Brandon Handoko, Paul
+  de~Font-Reaulx, Rapha{\"e}l Milli{\`e}re, Paula Rodriguez, Chen Bo~Calvin
+  Zhang, Ziwen Han, Udari~Madhushani Sehwag, Yash Maurya, Christina~Q. Knight,
+  Harry~R. Lloyd, Florence Bacus, Conor Downey, Mantas Mazeika, Bing Liu, Yejin
+  Choi, Mitchell~L. Gordon, and Sydney Levine.
+\newblock {MoReBench}: Evaluating procedural and pluralistic moral reasoning in
+  language models, more than outcomes.
+\newblock In \emph{International Conference on Learning Representations
+  (ICLR)}, 2026.
+\newblock URL \url{https://arxiv.org/abs/2510.16380}.
+\newblock arXiv:2510.16380.
+
+\bibitem[Greaves and MacAskill(2021)]{greaves2021longtermism}
+Hilary Greaves and William MacAskill.
+\newblock The case for strong longtermism.
+\newblock GPI Working Paper 5-2021, Global Priorities Institute, University of
+  Oxford, 2021.
+
+\bibitem[Hursthouse and Pettigrove(2026)]{hursthouse2026virtue}
+Rosalind Hursthouse and Glen Pettigrove.
+\newblock Virtue ethics.
+\newblock In Edward~N. Zalta and Uri Nodelman, editors, \emph{The {Stanford}
+  Encyclopedia of Philosophy}. Metaphysics Research Lab, Stanford University,
+  2026.
+\newblock URL \url{https://plato.stanford.edu/entries/ethics-virtue/}.
+
+\bibitem[Irving et~al.(2018)Irving, Christiano, and Amodei]{irving2018debate}
+Geoffrey Irving, Paul Christiano, and Dario Amodei.
+\newblock {AI} safety via debate.
+\newblock \emph{arXiv preprint arXiv:1805.00899}, 2018.
+\newblock URL \url{https://arxiv.org/abs/1805.00899}.
+
+\bibitem[Kenton et~al.(2024)Kenton, Siegel, Kram{\'a}r, Brown-Cohen, Albanie,
+  Bulian, Agarwal, Lindner, Tang, Goodman, and Shah]{kenton2024scalable}
+Zachary Kenton, Noah~Y. Siegel, J{\'a}nos Kram{\'a}r, Jonah Brown-Cohen, Samuel
+  Albanie, Jannis Bulian, Rishabh Agarwal, David Lindner, Yunhao Tang, Noah~D.
+  Goodman, and Rohin Shah.
+\newblock On scalable oversight with weak {LLMs} judging strong {LLMs}.
+\newblock \emph{arXiv preprint arXiv:2407.04622}, 2024.
+\newblock URL \url{https://arxiv.org/abs/2407.04622}.
+
+\bibitem[Pramod et~al.(2026)Pramod, Khoriaty, Lucassen, and
+  Kaufman]{pramod2026interrogation}
+Aniruddh Pramod, Matthew Khoriaty, James Lucassen, and Adam Kaufman.
+\newblock Interrogation protocols for {AI} control.
+\newblock \emph{arXiv preprint arXiv:2611.30583}, 2026.
+\newblock URL \url{https://arxiv.org/abs/2611.30583}.
+
+\bibitem[Sander-Staudt(n.d.)]{sanderCare}
+Maureen Sander-Staudt.
+\newblock Care ethics.
+\newblock Internet Encyclopedia of Philosophy, n.d.
+\newblock URL \url{https://iep.utm.edu/care-ethics/}.
+
+\bibitem[Sinnott-Armstrong(2023)]{sinnott2023consequentialism}
+Walter Sinnott-Armstrong.
+\newblock Consequentialism.
+\newblock In Edward~N. Zalta and Uri Nodelman, editors, \emph{The {Stanford}
+  Encyclopedia of Philosophy}. Metaphysics Research Lab, Stanford University,
+  2023.
+\newblock URL \url{https://plato.stanford.edu/entries/consequentialism/}.
+
+\bibitem[Taylor(2026{\natexlab{a}})]{taylor2026data}
+Alex Taylor.
+\newblock {AlignmentStack Paper 001 --- Pluralistic Multi-Agent Moral Reasoning
+  on MoReBench}.
+\newblock Zenodo, dataset, version 1.0.0, December 2026{\natexlab{a}}.
+\newblock URL \url{https://doi.org/10.5281/zenodo.25396553}.
+
+\bibitem[Taylor(2026{\natexlab{b}})]{taylor2026paper001}
+Alex Taylor.
+\newblock Do ethicist agents reason better together? {A} preregistered
+  evaluation of ethical specialization and multi-agent deliberation on
+  {MoReBench}.
+\newblock AlignmentStack Paper 001, manuscript v1.0.0, December
+  2026{\natexlab{b}}.
+
+\end{thebibliography}

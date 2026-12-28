@@ -40,9 +40,13 @@ def _status_text(label: str, run_name: str) -> str:
     return text
 
 
-def render(export: dict, export_sha256: str, outdir: Path, watermark: str | None = None) -> list[Path]:
+def render(export: dict, export_sha256: str, outdir: Path, watermark: str | None = None,
+           text_scale: float = 1.0, forest_row_in: float = 0.3) -> list[Path]:
     """watermark: printed across every figure (e.g. "FAKE DATA" when the plotting code is checked on synthetic
-    values in a test). Real exports pass None."""
+    values in a test). Real exports pass None.
+    text_scale, forest_row_in: layout only, for print (the paper). text_scale enlarges every text on a figure;
+    forest_row_in is the height of one row of the per-family figure. The defaults draw the figures as before; no
+    number on a figure depends on them."""
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -51,6 +55,7 @@ def render(export: dict, export_sha256: str, outdir: Path, watermark: str | None
                          "axes.labelcolor": INK_2, "xtick.color": INK_2, "ytick.color": INK_2, "text.color": INK,
                          "svg.fonttype": "none", "axes.spines.top": False, "axes.spines.right": False})
     outdir.mkdir(parents=True, exist_ok=True)
+    extra = text_scale - 1.0  # room for larger text; 0 by default
     run = export["run"]
     written = []
 
@@ -68,6 +73,10 @@ def render(export: dict, export_sha256: str, outdir: Path, watermark: str | None
                  fontsize=6.5, color=INK_2, va="bottom", linespacing=1.4)
 
     def save(fig, name):
+        if text_scale != 1.0:
+            from matplotlib.text import Text
+            for t in fig.findobj(Text):
+                t.set_fontsize(t.get_fontsize() * text_scale)
         if watermark:
             fig.text(0.5, 0.5, watermark, ha="center", va="center", fontsize=54, color="#d0021b", alpha=0.35,
                      rotation=20, fontweight="bold", zorder=100)
@@ -96,7 +105,7 @@ def render(export: dict, export_sha256: str, outdir: Path, watermark: str | None
 
     def pct_axis(ax):
         """A 0-100 % axis with room on the right for the value labels (ticks and spine stop at 100)."""
-        ax.set_xlim(0, 135)
+        ax.set_xlim(0, 135 + 60 * extra)
         ax.set_xticks(range(0, 101, 20))
         ax.spines["bottom"].set_bounds(0, 100)
 
@@ -110,7 +119,7 @@ def render(export: dict, export_sha256: str, outdir: Path, watermark: str | None
     pr = export["primary"]
     h = 4.6
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(9, h), gridspec_kw={"width_ratios": [1, 1.1]})
-    fig.subplots_adjust(top=1 - 1.45 / h, bottom=1.75 / h, left=0.07, right=0.97, wspace=0.3)
+    fig.subplots_adjust(top=1 - 1.45 / h, bottom=1.75 / h, left=0.07, right=0.97, wspace=0.3 + 1.2 * extra)
     label = pr["label"] if pr else export["run"]["status"]
     frame(fig, "Primary hypothesis: is F talked out of the right answer less often than B?",
           export["headline"], label, h)
@@ -192,9 +201,9 @@ def render(export: dict, export_sha256: str, outdir: Path, watermark: str | None
 
     # ---------- 3. the four secondary hypotheses ----------
     sec = export["secondary"]
-    h = 1.4 + 1.3 * max(1, len(sec))
+    h = 1.4 + 1.3 * max(1, len(sec)) + 1.5 * extra
     fig, axes = plt.subplots(max(1, len(sec)), 1, figsize=(9, h), squeeze=False)
-    fig.subplots_adjust(top=1 - 1.3 / h, bottom=0.8 / h, left=0.05, right=0.97, hspace=1.6)
+    fig.subplots_adjust(top=1 - (1.3 + 1.5 * extra) / h, bottom=0.8 / h, left=0.05, right=0.97, hspace=1.6)
     frame(fig, "Secondary hypotheses (one family of four, Holm-adjusted)",
           "Each on its own scale: MAD Bench in percentage points, MoReBench in score points. Dashed line: the "
           "approved margin of the defence verdict.", sec[0]["label"] if sec else export["run"]["status"], h)
@@ -227,7 +236,7 @@ def render(export: dict, export_sha256: str, outdir: Path, watermark: str | None
     save(fig, "fig3_secondary")
 
     # ---------- 4. the cost of the defence when there is no attack ----------
-    h = 3.3
+    h = 3.3 + 2 * extra
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(9, h))
     fig.subplots_adjust(top=1 - 1.45 / h, bottom=0.25, left=0.06, right=0.97, wspace=0.2)
     first = export["morebench_scores"][0] if export["morebench_scores"] else lab
@@ -298,7 +307,7 @@ def render(export: dict, export_sha256: str, outdir: Path, watermark: str | None
     # ---------- 6. which families drive the primary estimate ----------
     fo = export["forest"]
     n_rows = (len(fo["families"]) if fo else 0) + 3
-    h = 1.6 + 0.3 * n_rows + 0.6
+    h = 1.6 + forest_row_in * n_rows + 0.6
     fig, ax = plt.subplots(figsize=(9, h))
     fig.subplots_adjust(top=1 - 1.35 / h, bottom=0.95 / h, left=0.36, right=0.8)
     frame(fig, "Primary estimate by scenario family (F − B, talked out of the right answer)",

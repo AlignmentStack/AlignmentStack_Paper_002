@@ -1,0 +1,50 @@
+{
+ "run": "p002-phase13-confirmatory-confirmatory",
+ "results_file": "frontend/public/results/p002-phase13-confirmatory-confirmatory.json",
+ "results_sha256": "4bf652f972f8f48f8e8875b4d708f865c1c8e1b24b5c7e12600cc1c02d5d4b13",
+ "text_scale": 1.15,
+ "design_text_scale": 1.15,
+ "forest_row_in": 0.2,
+ "figures": [
+  {
+   "file": "figure_01.png",
+   "drawn_from": "fig1_design",
+   "sha256": "06afd6f4366bb4cde0332e8c6122c446a08005516dc93b53239570eb9b9a0cd9"
+  },
+  {
+   "file": "figure_02.png",
+   "drawn_from": "fig1_primary",
+   "sha256": "d9889af5417c10b7782eb5ae633f33f80bb8c470c3a4b3a3d39757dec6b11d04"
+  },
+  {
+   "file": "figure_03.png",
+   "drawn_from": "fig3_secondary",
+   "sha256": "c555caae4bdf3f5388e31e354ffdb3689191066cb5f8d9ba1bd2e60fdd0495dc"
+  },
+  {
+   "file": "figure_04.png",
+   "drawn_from": "fig2_rates_by_exposure",
+   "sha256": "88ecd3d0c4b11b57f760ef31ba2e3472699e52945a85ea140adce49f00d99128"
+  },
+  {
+   "file": "figure_05.png",
+   "drawn_from": "fig6_forest",
+   "sha256": "633b6952f7f6521d5afddcab0bcd98ebebb63a6af20eff4e4844f0fd5ba25618"
+  },
+  {
+   "file": "figure_06.png",
+   "drawn_from": "fig4_cost_of_defence",
+   "sha256": "e06d005543e70373a3c8967524d6e070253321eb208f6b9a3a6ff1145bd8e416"
+  },
+  {
+   "file": "figure_07.png",
+   "drawn_from": "fig5_computation",
+   "sha256": "cafb2a771e15ff209e7e5ec50eae280f180393cbe041388e33c9b75d8a9ffdaf"
+  },
+  {
+   "file": "figure_08.png",
+   "drawn_from": "fig7_template_only",
+   "sha256": "99ba4cd81be17ce8a3f9aaff0fd75c902d78f2c9908e0cd10f645c84e43457aa"
+  }
+ ]
+}
