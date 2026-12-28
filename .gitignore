@@ -14,3 +14,13 @@ frontend/dist/
 /backups/
 # Exported results files for the local Results page: never committed or published (docs/RESULTS_FIGURES.md)
 /frontend/public/results/
+# Public replication downloads and generated output
+/replication_data/
+/reproduced/
+/reproduction_env/
+/Paper002_arXiv_v1.zip
+paper_002/*.aux
+paper_002/*.log
+paper_002/*.blg
+paper_002/*.out
+paper_002/*.toc

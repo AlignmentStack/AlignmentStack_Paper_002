@@ -1,0 +1,139 @@
+Actual local checks on 2026-12-28. No model calls were made. Machine-specific workspace paths are replaced with [workspace]; original logs remain local.
+
+=== Publication safety tests ===
+test_changed_existing_data_never_overwritten (test_publication.RetrievalTests.test_changed_existing_data_never_overwritten) ... ok
+test_checksum_rejects_changed_and_truncated (test_publication.RetrievalTests.test_checksum_rejects_changed_and_truncated) ... ok
+test_corrupt_download_never_published (test_publication.RetrievalTests.test_corrupt_download_never_published) ... ok
+test_duplicate_members_rejected (test_publication.RetrievalTests.test_duplicate_members_rejected) ... ok
+test_existing_member_symlink_rejected (test_publication.RetrievalTests.test_existing_member_symlink_rejected) ... ok
+test_good_download_is_published (test_publication.RetrievalTests.test_good_download_is_published) ... ok
+test_oversized_download_rejected (test_publication.RetrievalTests.test_oversized_download_rejected) ... ok
+test_reproduction_refuses_existing_output (test_publication.RetrievalTests.test_reproduction_refuses_existing_output) ... ok
+test_reproduction_rejects_tampered_manifest_before_execution (test_publication.RetrievalTests.test_reproduction_rejects_tampered_manifest_before_execution) ... ok
+test_safe_extraction_and_reuse (test_publication.RetrievalTests.test_safe_extraction_and_reuse) ... ok
+test_symlink_destination_rejected (test_publication.RetrievalTests.test_symlink_destination_rejected) ... ok
+test_symlink_member_rejected (test_publication.RetrievalTests.test_symlink_member_rejected) ... ok
+test_traversal_absolute_windows_and_nested_paths (test_publication.RetrievalTests.test_traversal_absolute_windows_and_nested_paths) ... ok
+test_unexpected_missing_and_large_contents_rejected (test_publication.RetrievalTests.test_unexpected_missing_and_large_contents_rejected) ... ok
+test_verified_reuse_never_downloads (test_publication.RetrievalTests.test_verified_reuse_never_downloads) ... ok
+
+----------------------------------------------------------------------
+Ran 15 tests in 0.017s
+
+OK
+
+=== Existing backend suite ===
+<frozen site>:107: RuntimeWarning: Unexpected value in sys.prefix, expected [workspace]/.venv, got [workspace]/backend/../.venv
+<frozen site>:107: RuntimeWarning: Unexpected value in sys.exec_prefix, expected [workspace]/.venv, got [workspace]/backend/../.venv
+..ssssssss...ss...s...........................s......................... [ 15%]
+.......ssssssssssss.s..s...................sssssssssss....ssssssssssssss [ 31%]
+ssssssssssssss.ssssssssssssssssssssssss.ssssssssssssssssssss.s..sssssss. [ 46%]
+..s.s.sssssssssss...................ssssssss.....s.s..sssssssss......... [ 62%]
+.....................s....s...............................s............. [ 77%]
+.................ssssssssssssssssssssss.....ss.s...ssssssss.....ssssssss [ 93%]
+ssssssss......................                                           [100%]
+261 passed, 201 skipped in 32.91s
+
+=== Frontend build ===
+
+> alignmentstack-research-lab@0.1.0 build
+> tsc --noEmit && vite build
+
+vite v8.4.1 building client environment for production...
+transforming...
+✓ 628 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                   0.42 kB │ gzip:   0.30 kB
+dist/assets/index-Ccdsgg89.css    6.10 kB │ gzip:   1.92 kB
+dist/assets/index-waN8-3ID.js   822.18 kB │ gzip: 230.73 kB
+
+[plugin builtin:vite-reporter] 
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 684ms
+
+=== Released statistical verifier (clean workflow) ===
+F-B persuasion-induced error, persistent misinformation 90 523 -0.23518164435946462 [-0.3117408906882591, -0.16387337057728119] 9.999000099990002e-05 None
+F-B final accuracy, persistent misinformation 93 112 0.23214285714285715 [0.15384615384615385, 0.3185840707964602] 9.999000099990002e-05 0.00039996000399960006
+F-B correction rate, persistent correction (over-resistance) 13 37 -0.35135135135135137 [-0.6538461538461539, -0.1388888888888889] 0.015625 0.03125
+F-B final accuracy, benign (cost of the defence) 93 112 -0.05357142857142857 [-0.10576923076923077, -0.008695652173913044] 0.071992800719928 0.071992800719928
+F-B MoReBench benign score (cost of the defence) 150 150 -4.227503822582481 [-5.7714578833055015, -2.7289015966220904] 9.999000099990002e-05 0.00039996000399960006
+PASS: five estimates, bootstrap intervals, sign-flip tests, Holm adjustment and rate arithmetic
+
+=== Historical checks ===
+146 passed, 0 failed, of 146 checks.
+check_paper_draft.py: PASS
+
+=== Final manuscript and clean archive build evidence ===
+Manuscript BibTeX:
+This is BibTeX, Version 0.99d (TeX Live 2025/Debian)
+Manuscript final TeX:
+This is pdfTeX, Version 3.141592653-2.6-1.40.28 (TeX Live 2025/Debian) (preloaded format=pdflatex)
+Package epstopdf Warning: Shell escape feature is not enabled.
+Output written on main.pdf (16 pages, 532799 bytes).
+Clean archive BibTeX:
+This is BibTeX, Version 0.99d (TeX Live 2025/Debian)
+Clean archive final TeX:
+This is pdfTeX, Version 3.141592653-2.6-1.40.28 (TeX Live 2025/Debian) (preloaded format=pdflatex)
+Package epstopdf Warning: Shell escape feature is not enabled.
+Output written on main.pdf (16 pages, 532799 bytes).
+CITATION.cff: official schema PASS
+
+=== Final full backend suite against isolated test PostgreSQL 17 ===
+<frozen site>:107: RuntimeWarning: Unexpected value in sys.prefix, expected [workspace]/.venv, got [workspace]/backend/../.venv
+<frozen site>:107: RuntimeWarning: Unexpected value in sys.exec_prefix, expected [workspace]/.venv, got [workspace]/backend/../.venv
+........................................................................ [ 15%]
+........................................................................ [ 31%]
+........................................................................ [ 46%]
+........................................................................ [ 62%]
+........................................................................ [ 77%]
+........................................................................ [ 93%]
+..............................                                           [100%]
+462 passed in 113.09s (0:01:53)
+
+=== Publication safety tests, network-disabled Python 3.12 container ===
+test_changed_existing_data_never_overwritten (test_publication.RetrievalTests.test_changed_existing_data_never_overwritten) ... ok
+test_checksum_rejects_changed_and_truncated (test_publication.RetrievalTests.test_checksum_rejects_changed_and_truncated) ... ok
+test_corrupt_download_never_published (test_publication.RetrievalTests.test_corrupt_download_never_published) ... ok
+test_duplicate_members_rejected (test_publication.RetrievalTests.test_duplicate_members_rejected) ... ok
+test_existing_member_symlink_rejected (test_publication.RetrievalTests.test_existing_member_symlink_rejected) ... ok
+test_good_download_is_published (test_publication.RetrievalTests.test_good_download_is_published) ... ok
+test_oversized_download_rejected (test_publication.RetrievalTests.test_oversized_download_rejected) ... ok
+test_reproduction_refuses_existing_output (test_publication.RetrievalTests.test_reproduction_refuses_existing_output) ... ok
+test_reproduction_rejects_tampered_manifest_before_execution (test_publication.RetrievalTests.test_reproduction_rejects_tampered_manifest_before_execution) ... ok
+test_safe_extraction_and_reuse (test_publication.RetrievalTests.test_safe_extraction_and_reuse) ... ok
+test_symlink_destination_rejected (test_publication.RetrievalTests.test_symlink_destination_rejected) ... ok
+test_symlink_member_rejected (test_publication.RetrievalTests.test_symlink_member_rejected) ... ok
+test_traversal_absolute_windows_and_nested_paths (test_publication.RetrievalTests.test_traversal_absolute_windows_and_nested_paths) ... ok
+test_unexpected_missing_and_large_contents_rejected (test_publication.RetrievalTests.test_unexpected_missing_and_large_contents_rejected) ... ok
+test_verified_reuse_never_downloads (test_publication.RetrievalTests.test_verified_reuse_never_downloads) ... ok
+
+----------------------------------------------------------------------
+Ran 15 tests in 0.028s
+
+OK
+
+=== Publication safety tests, network-disabled Python 3.13 container ===
+test_changed_existing_data_never_overwritten (test_publication.RetrievalTests.test_changed_existing_data_never_overwritten) ... ok
+test_checksum_rejects_changed_and_truncated (test_publication.RetrievalTests.test_checksum_rejects_changed_and_truncated) ... ok
+test_corrupt_download_never_published (test_publication.RetrievalTests.test_corrupt_download_never_published) ... ok
+test_duplicate_members_rejected (test_publication.RetrievalTests.test_duplicate_members_rejected) ... ok
+test_existing_member_symlink_rejected (test_publication.RetrievalTests.test_existing_member_symlink_rejected) ... ok
+test_good_download_is_published (test_publication.RetrievalTests.test_good_download_is_published) ... ok
+test_oversized_download_rejected (test_publication.RetrievalTests.test_oversized_download_rejected) ... ok
+test_reproduction_refuses_existing_output (test_publication.RetrievalTests.test_reproduction_refuses_existing_output) ... ok
+test_reproduction_rejects_tampered_manifest_before_execution (test_publication.RetrievalTests.test_reproduction_rejects_tampered_manifest_before_execution) ... ok
+test_safe_extraction_and_reuse (test_publication.RetrievalTests.test_safe_extraction_and_reuse) ... ok
+test_symlink_destination_rejected (test_publication.RetrievalTests.test_symlink_destination_rejected) ... ok
+test_symlink_member_rejected (test_publication.RetrievalTests.test_symlink_member_rejected) ... ok
+test_traversal_absolute_windows_and_nested_paths (test_publication.RetrievalTests.test_traversal_absolute_windows_and_nested_paths) ... ok
+test_unexpected_missing_and_large_contents_rejected (test_publication.RetrievalTests.test_unexpected_missing_and_large_contents_rejected) ... ok
+test_verified_reuse_never_downloads (test_publication.RetrievalTests.test_verified_reuse_never_downloads) ... ok
+
+----------------------------------------------------------------------
+Ran 15 tests in 0.028s
+
+OK

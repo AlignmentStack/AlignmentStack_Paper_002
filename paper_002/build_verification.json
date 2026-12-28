@@ -1,0 +1,19 @@
+{
+  "date": "2026-12-28",
+  "pages": 16,
+  "figures": 8,
+  "tables": 3,
+  "clean_archive_text_identical": true,
+  "all_fonts_embedded": true,
+  "font_count": 39,
+  "overfull_boxes": 0,
+  "undefined_citations_or_references": 0,
+  "warning": "epstopdf: shell escape disabled (PDF figures used)",
+  "sha256": {
+    "main.tex": "f8ba74a49f5147b058f62f1c4b055b89d88503bcc1f103411741e96bd57622cf",
+    "main.pdf": "9afd7ca7906ecdf6796a6c0f0d1df7a92814b249253f1c27c78d00a1a9b6d055",
+    "main.bbl": "58363eb6d2678943f5e8a06c438b4bb1426c610a6f100f6c13342c9647727b5c",
+    "references.bib": "61e831fc4a683e9ec3962dc83543b7f84170bbb15b4ae21ff24b5cf52e195853",
+    "arxiv_submission.zip": "93752d6b54f2d4dda9515e638c5f02e9a4620b95040f869cd19deed0abf782b2"
+  }
+}
