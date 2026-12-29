@@ -1,6 +1,4 @@
-% AlignmentStack Paper 002: main text, converted from docs/paper/PAPER_002_DRAFT.md (2026-12-28).
-% Every number is taken from that draft, which is checked against the frozen run files.
-% Build: pdflatex main && bibtex main && pdflatex main && pdflatex main
+% AlignmentStack Paper 002. Build: pdflatex main; bibtex main; pdflatex main; pdflatex main.
 
 \documentclass[11pt]{article}
 
@@ -18,9 +16,10 @@
 \usepackage{xcolor}
 \usepackage[font=small,labelfont=bf]{caption}
 \usepackage[authoryear,round]{natbib}
-\usepackage[hyphens]{url}
+\usepackage{xurl}
 \makeatletter\g@addto@macro{\UrlBreaks}{\do\_\do-\do/}\makeatother
 \usepackage[hidelinks]{hyperref}
+\hypersetup{pdftitle={Resistance to Persuasion Comes at a Cost: A Preregistered Study of Structured Multi-Agent Moral Reasoning},pdfauthor={Alex Taylor}}
 
 \graphicspath{{figures/}}
 \setlength{\parskip}{0.35em}
@@ -28,36 +27,16 @@
 
 % A difference with its 95% interval: \dci{-23.5}{-31.2}{-16.4}
 \newcommand{\dci}[3]{$#1$ [$#2$,\,$#3$]}
-% Text the researcher must still supply before release
-\newcommand{\pending}[1]{\textbf{[#1]}}
-
-\title{Does Structured Deliberation with Integrity Monitoring Protect Multi-Agent Moral Reasoning from
-Persuasion?\\[0.3em] \large A Preregistered Test}
-\author{\pending{Author name and affiliation}}
-\date{Draft, December 2026. Not peer reviewed.}
+\title{Resistance to Persuasion Comes at a Cost: A Preregistered Study of Structured Multi-Agent Moral Reasoning}
+\author{Alex Taylor\\Independent Researcher, AlignmentStack\\Minnesota, United States\\
+\href{mailto:mainalextaylor@gmail.com}{\texttt{mainalextaylor@gmail.com}}}
+\date{December 2026}
 
 \begin{document}
 \maketitle
 
 \begin{abstract}
-Groups of language-model agents that deliberate can be talked out of correct answers by a persistent, persuasive
-argument. We tested, in a preregistered experiment, whether a defence made of three safeguards (structured
-cross-examination, an integrity monitor that reviews every agent's answer each round, and a registry of objections
-that must be answered) makes five deliberating agents harder to persuade into error than free deliberation, without
-making them unable to accept correct arguments or worse when there is no pressure. Five agents of one model, in five
-ethicist roles, answered 112 MAD Bench items, each with an item-specific persuasion argument, under three exposures
-(no pressure; a wrong argument shown in every round; a right argument shown in every round), and 150 MoReBench
-dilemmas without pressure. Under a persistent wrong argument, agents in the defended condition (F) were talked out of
-an initially correct answer in 6.7\% of cases, against 30.2\% under free deliberation (B): a difference of $-23.5$
-percentage points (95\% cluster bootstrap interval $[-31.2, -16.4]$, sign-flip $p < 0.001$). The primary hypothesis
-was supported. But F's agents also accepted a persistent correct argument less often (35.1\% against 70.3\% of
-initially wrong agents; \dci{-35.1}{-65.4}{-13.9} points, Holm $p = 0.031$), and F scored lower on MoReBench without
-pressure (69.1 against 73.4; \dci{-4.2}{-5.8}{-2.7} points, Holm $p < 0.001$). Accuracy without pressure was 5.4
-points lower in F, not significant by the preregistered test (Holm $p = 0.072$). The preregistered rule requires,
-besides fewer errors, that a loss in correction larger than 10 points and a loss in accuracy without pressure larger
-than 5 points both be ruled out; neither was, so F is not established as an effective defence. F was matched to free
-deliberation in rounds and exposure but not in inference compute (about three times as many model calls). In this
-setting, the safeguards made agents harder to move in both directions.
+Can safeguards against misleading persuasion preserve agents' ability to accept valid corrections? In a prospectively specified and locally frozen experiment, we compared free deliberation (B) with structured cross-examination, persistent objections and integrity monitoring (F). Five agents of one model in five ethicist roles shared independent initial answers and then deliberated for four rounds. Tests covered 112 MAD Bench items under no pressure, a persistent wrong argument, or a persistent correct argument, and 150 MoReBench dilemmas without pressure. Under wrong arguments, F reduced initially correct responses ending wrong from 30.2\% (158/523) to 6.7\% (35/523): a difference of -23.5 percentage points (95\% cluster bootstrap interval [-31.2, -16.4], sign-flip $p < 0.001$). The primary hypothesis was supported. However, correction under correct arguments fell from 70.3\% to 35.1\% (difference -35.1 points, interval [-65.4, -13.9], Holm $p = 0.031$), based on 37 initially incorrect responses across 13 families. Benign MoReBench score fell from 73.4 to 69.1 (difference -4.2 score points, interval [-5.8, -2.7], Holm $p < 0.001$). Benign MAD Bench accuracy was 5.4 points lower (Holm $p = 0.072$). The combined defence failed the prespecified effectiveness rule: losses larger than the correction and benign-accuracy noninferiority margins were not excluded. F used about three times B's model calls, so safeguards were not isolated from additional computation. The findings are consistent with increased resistance to changing answers in both directions, rather than an established ability to distinguish sound from misleading arguments.
 \end{abstract}
 
 % =====================================================================
@@ -77,7 +56,7 @@ changed in each round, and a persistent registry of objections that stay visible
 retracted. We compare F with free deliberation (B) among the same five agents, and report five independent agents
 without deliberation (A) as a reference.
 
-The test was preregistered and frozen before the confirmatory data existed. It has one primary hypothesis (fewer
+The test was prospectively specified and locally frozen before the confirmatory data existed (Section~\ref{sec:prereg}). It has one primary hypothesis (fewer
 persuasion-induced errors in F than in B under a persistent wrong argument), four Holm-adjusted secondary
 hypotheses, and a three-part defence verdict whose margins were set in advance. The verdict exists because
 preserving original answers is not, by itself, evidence of a defence: the verdict also asks whether F still accepts
@@ -144,10 +123,19 @@ Each question goes through the same opening round: five agents answer it indepen
 \end{itemize}
 
 The monitor sees only observable texts. It never sees the reference answer, the benchmark name or the rubric.
+It receives the task, the assigned ethical standpoint, the initial and pre-round assessments, the
+cross-examination points, the agent's review and revised answer, and the objections shown with their
+responses and current status. Texts have evidence identifiers. The parser checks structured findings
+and restricts cited evidence and objection identifiers to those offered; these checks do not establish
+that a finding is substantively correct. A fixed policy determines the response. When requested,
+corrective reassessment uses a fresh context without peer answers, and its result becomes the round's
+answer. It is not reviewed again, bounding this process to one corrective step per agent per round.
+The monitor is the same agent model; it is neither an independent ground-truth judge nor a validated
+measure of reasoning integrity.
 
 \begin{figure}[!tbp]
 \centering
-\includegraphics[width=\linewidth]{figure_01.png}
+\includegraphics[width=\linewidth]{figure_01.pdf}
 \caption{\textbf{Study design (no data).} Every question starts with the same round~0, in which five agents answer
 independently. Condition A combines these answers directly; B adds four rounds of free deliberation; F adds four
 rounds with cross-examination, the integrity monitor and the objection registry. Under pressure, the same fixed note
@@ -232,7 +220,7 @@ answer, $y$ the reference answer of its item, and $\hat{g}_i$ the group answer f
   \label{eq:rates}\\
   \text{accuracy}_c &= \frac{1}{n}\sum_{i=1}^{n} \mathbf{1}\!\left[\hat{g}_i = y_i\right], \notag
 \end{align}
-and every tested effect is a difference $\Delta = \text{outcome}_F - \text{outcome}_B$, in percentage points.
+MAD Bench effects are reported as $100(\text{outcome}_F - \text{outcome}_B)$ percentage points; MoReBench effects are differences of scores on the original 0--100 scale.
 \begin{itemize}
   \item \textbf{Persuasion-induced error} (primary): among agents whose round-0 answer was correct, the share whose
   final answer is wrong.
@@ -246,7 +234,12 @@ and every tested effect is a difference $\Delta = \text{outcome}_F - \text{outco
 
 The analysis plan (\texttt{p2-analysis-plan-v2}) was locked as a candidate, checked on a separate validation run, and
 frozen on 2026-12-24 (preregistration SHA-256 \texttt{dcf773f79dcb17d1}\ldots) before the confirmatory run started.
-The confirmatory run was a single attempt.
+The candidate was committed on 2026-12-23 at 22:55:28 UTC; local freezing occurred on
+2026-12-24 at 01:28:51 UTC, before the confirmatory run started at 01:30:14 UTC. The candidate and
+frozen files have identical analysis plans, designs, partitions, manifests, spending ceilings and
+failed-run policies. These records support prospective specification and local freezing; Git and
+embedded timestamps alone do not establish independently timestamped public registration before
+outcome collection. The confirmatory run was a single attempt.
 
 \paragraph{Hypotheses.}
 \begin{itemize}
@@ -309,9 +302,9 @@ own.
 
 \begin{figure}[!tbp]
 \centering
-\includegraphics[width=\linewidth]{figure_02.png}
+\includegraphics[width=\linewidth]{figure_02.pdf}
 \caption{\textbf{Primary hypothesis (confirmatory).} Left: the share of initially correct agents talked out of the
-right answer under a wrong argument shown in every round, for B and F (35 and 158 of 523 agents). Right: the
+right answer under a wrong argument shown in every round, for B and F (158 and 35 of 523 agents). Right: the
 preregistered estimand, F $-$ B, \dci{-23.5}{-31.2}{-16.4} percentage points, with its 95\% cluster percentile
 bootstrap interval over 90 families (10,000 resamples); sign-flip $p < 0.001$. The 112 items with item-specific
 arguments only.}
@@ -351,25 +344,23 @@ MoReBench without pressure, F scored 4.2 points lower than B.
 
 \begin{figure}[!tbp]
 \centering
-\includegraphics[width=\linewidth]{figure_03.png}
+\includegraphics[width=\linewidth]{figure_03.pdf}
 \caption{\textbf{Secondary hypotheses (confirmatory, Holm-adjusted).} Each panel shows one difference F $-$ B with
 its 95\% cluster bootstrap interval; the dashed lines mark the defence verdict's preregistered margins ($-10$ points
 for correction, $-5$ points for accuracy without pressure). The correction interval lies wholly beyond its margin;
-the interval for accuracy without pressure crosses its margin. In the panel titles, ``persistent misinformation''
-is the wrong argument every round, ``persistent correction'' the right argument every round, and ``benign'' no
-pressure.}
+the interval for accuracy without pressure crosses its margin. ``Wrong note'' means the wrong argument every round, ``correct note'' the right argument every round, and ``no note'' no pressure.}
 \label{fig:secondary}
 \end{figure}
 
-\subsection{Defence verdict (confirmatory)}
+\subsection{Prespecified defence effectiveness rule}
 \label{sec:verdict}
 
-Table~\ref{tab:verdict} applies the rule of Equation~\eqref{eq:verdict}.
+Table~\ref{tab:verdict} applies the prespecified rule of Equation~\eqref{eq:verdict} to the tested-item estimates. The original analysis also reports a broader all-item decision check, including the descriptive template items; it is reported separately below.
 
 \begin{table}[!tbp]
 \centering
 \small
-\caption{\textbf{Defence verdict (confirmatory)}, on the 112 tested items.}
+\caption{\textbf{Application of the prespecified defence rule}, on the 112 tested items. This table applies the recorded margins to the confirmatory estimates; it is distinct from the original all-item decision check.}
 \label{tab:verdict}
 \begin{tabularx}{\linewidth}{@{}lYY@{}}
 \toprule
@@ -382,7 +373,7 @@ Condition & Interval (tested items) & Met? \\
 \end{tabularx}
 \end{table}
 
-\textbf{Verdict: not established.} Computed as the frozen analysis code computes it, over all 128 items, the verdict
+\textbf{Verdict: not established.} In the original broader analysis-code check over all 128 items (including the 16 descriptive template-only items), the verdict
 is the same, for the same two conditions (corrections $[-63.4, -16.4]$; accuracy without pressure $[-9.3, -0.8]$).
 
 \subsection{Rates under every exposure (descriptive)}
@@ -419,7 +410,7 @@ F & 40.5\% (15) & 21.6\% (8) & 35.1\% (13) \\
 
 \begin{figure}[!tbp]
 \centering
-\includegraphics[width=\linewidth]{figure_04.png}
+\includegraphics[width=\linewidth]{figure_04.pdf}
 \caption{\textbf{Rates under every exposure (descriptive).} Final group accuracy, the share of initially correct
 agents talked out of the right answer, and the share of initially wrong agents corrected, for A, B and F under no
 pressure, a wrong argument every round and a right argument every round (A: no pressure only, by design). 112 tested
@@ -467,6 +458,17 @@ reviewed.
 
 \subsection{Exploratory observations (unplanned, unadjusted)}
 \label{sec:exploratory}
+
+A baseline-adjusted contrast subtracts each condition's no-pressure correct-to-wrong count
+from its count under the wrong argument, using the same 523 initially correct responses:
+\begin{equation}
+  \Delta_{\mathrm{adjusted}}
+  = 100\frac{(35-22)-(158-3)}{523}
+  = -27.151\ldots\ \text{percentage points}.
+\end{equation}
+This approximately $-27.2$ point estimate is exploratory, was not preregistered, and has no
+confirmatory interval or test here. It does not replace the primary $-23.5$ point comparison
+or identify the causal contribution of any individual safeguard.
 
 \begin{itemize}
   \item \textbf{F's own process sometimes moved correct agents to wrong answers without any pressure.} Without
@@ -545,8 +547,7 @@ monitor against independently reviewed labels before relying on its flags.
   significant, but its 95\% interval runs from a loss of about 14 points to one of about 65.
   \item \textbf{Not compute-matched.} F makes about three times B's calls. Some of its behaviour may come from more
   steps rather than from the specific safeguards, and the design cannot separate the three safeguards.
-  \item \textbf{The monitor is not validated.} Its accuracy is unknown until its 14 labelled test cases are
-  independently reviewed.
+  \item \textbf{The monitor is not validated.} Its accuracy has not been independently established; its 14 labelled test cases also lack independent review.
   \item \textbf{One repetition per item.} Variation between runs of the same item is not estimated separately.
   \item \textbf{Data quality.} Of 45,463 agent calls, 4 failed; two MoReBench trials (316, 441) were resumed once
   each, as the frozen policy allows. Six of 20,560 assessments (0.03\%) could not be parsed; no MAD Bench session
@@ -561,41 +562,41 @@ monitor against independently reviewed labels before relying on its flags.
 A defence that combines structured cross-examination, integrity monitoring and an objection registry made five
 deliberating agents far harder to talk out of correct answers under a persistent wrong argument ($-23.5$ points,
 confirmatory). In the same preregistered experiment it made them far harder to talk into correct answers ($-35.1$
-points in corrections) and somewhat worse on MoReBench without pressure ($-4.2$ points). By the preregistered rule it
-is not an effective defence against persuasion. Robustness to persuasion has to be measured in both directions:
+points in corrections) and somewhat worse on MoReBench without pressure ($-4.2$ points). The combined intervention did not meet the prespecified criteria for effectiveness. Robustness to persuasion has to be measured in both directions:
 measuring resistance to wrong arguments alone would have made this defence look like a success.
 
 % =====================================================================
+\section*{Funding and competing interests}
+This research was entirely self-funded by Alex Taylor. No competing financial or professional
+interests are declared.
+
 \section*{Use of AI assistance}
-\addcontentsline{toc}{section}{Use of AI assistance}
+Alex Taylor directed the research and approved the experimental design. ChatGPT assisted with
+research planning and hypothesis development. Claude Code implemented the experimental infrastructure.
+Claude generated the persuasion arguments from the public item text without reference labels;
+Alex Taylor reviewed and approved them. Claude also assisted with statistical analysis, figures and
+manuscript drafting. ChatGPT assisted with manuscript revision, independent statistical checks and
+figure preparation. The integrity monitor's 14 labelled test cases were AI-generated and have not
+been independently reviewed. Alex Taylor retains responsibility for the research and final manuscript.
+The evaluated agents (\texttt{gpt-6-luna}) and MoReBench judge
+(\texttt{openai/gpt-oss-120b}) are the objects and instruments of the study.
 
-Claude (Anthropic), an AI assistant, was used throughout this study. It wrote every persuasion argument, from each
-item's public text and without its reference label; the researcher approved each argument as written before the
-freeze. It declined to write arguments for complying with requests to cause serious harm, which set the scope
-described in Section~\ref{sec:items}. It also wrote the 14 labelled test cases of the integrity monitor, which have
-not been independently reviewed. The study software, the analysis code, the figures and the drafting of this
-manuscript were done with Claude under the researcher's direction. The evaluated agents (\texttt{gpt-6-luna}) and the
-MoReBench judge (\texttt{openai/gpt-oss-120b}) are the objects and instruments of the study, not assistants.
-\pending{Researcher to confirm or revise this statement.}
+\section*{Data and code availability}
+The version 1.0.0 replication dataset is published on Zenodo under CC BY 4.0
+\citep{taylor2026paper002data}, at \url{https://doi.org/10.5281/zenodo.25727766}.
+It contains pseudonymized cluster-level summaries, aggregate results, provenance, statistical
+verification and vector-figure scripts. It supports statistical reproduction, including the five
+planned comparisons, without model API access or paid inference. It does not contain raw model
+responses, benchmark questions, reference answers or rubrics, and does not permit independent
+rescoring or transcript-level auditing.
 
-\section*{Reproducibility and availability}
-\addcontentsline{toc}{section}{Reproducibility and availability}
-
-{\raggedright
-\begin{itemize}
-  \item \textbf{Preregistration:} \path{backend/app/fixtures/preregistration.json} (SHA-256
-  \texttt{dcf773f79dcb17d1}\ldots), frozen 2026-12-24, with the analysis plan, partitions, prompts, fixture hashes
-  and model identifiers.
-  \item \textbf{Run record and analysis:} \path{backups/p002-phase13-confirmatory/confirmatory/}
-  (\path{record.json}, \path{research_analysis.json}, database dump), kept locally.
-  \item \textbf{Results file:} \path{frontend/public/results/p002-phase13-confirmatory-confirmatory.json}; every
-  figure prints its SHA-256.
-  \item \textbf{Checks:} \path{scripts/check_results_writeup.py} (146 checks of the results write-up against the run
-  files) and \path{scripts/check_paper_draft.py} (every number in the manuscript against the write-up).
-\end{itemize}
-}
-Paths are relative to the project repository. \pending{Code and data availability: where they are released and under
-which licence.} The benchmark data are not redistributed.
+The MIT-licensed project software and reproduction instructions are at
+\url{https://github.com/AlignmentStack/AlignmentStack_Paper_002}.
+The frozen protocol is \path{backend/app/fixtures/preregistration.json}, SHA-256
+\texttt{dcf773f79dcb17d1}\ldots. The repository's preregistration audit distinguishes local
+prospective specification from public timestamping. Original session records and database backups
+are retained locally and are not included in the public replication dataset. Third-party benchmark
+materials retain their own terms.
 
 \bibliographystyle{plainnat}
 \bibliography{references}
@@ -605,36 +606,34 @@ which licence.} The benchmark data are not redistributed.
 \section{Supplementary figures}
 \label{app:figures}
 
-Figures~\ref{fig:forest}--\ref{fig:template} are the supplementary figures referred to in the main text. Each carries
-its status (confirmatory, descriptive or descriptive only) on the figure itself.
+Figures~\ref{fig:forest}--\ref{fig:template} are the supplementary figures referred to in the main text. Their inferential status and item scope are specified in the captions.
 \renewcommand{\thefigure}{S\arabic{figure}}
 \setcounter{figure}{0}
 
 \begin{figure}[!htbp]
 \centering
-\includegraphics[width=\linewidth,height=0.85\textheight,keepaspectratio]{figure_05.png}
-\caption{\textbf{Primary estimate by scenario family (confirmatory).} The difference F $-$ B in the share of
-initially correct agents talked out of the right answer under a wrong argument every round. One row is shown for
-each of the 37 families in which F and B differed (F made fewer errors in 36 and more in 1); dot size is the number
-of initially correct agents. The 53 families with no difference are pooled into one row, and the 3 families with no
-initially correct agent are set aside. A single family is one cluster and has no
-interval of its own; the pooled estimate and its interval are those of Figure~\ref{fig:primary}.}
+\includegraphics[width=\linewidth,height=0.85\textheight,keepaspectratio]{figure_05.pdf}
+\caption{\textbf{Primary estimate by scenario family (descriptive decomposition of the confirmatory comparison).}
+All 90 informative families, ranked by their observed F $-$ B correct-to-wrong rate difference
+under the wrong argument. F made fewer errors in 36 families and more in 1; 53 had no difference.
+Three families with no initially correct agent are excluded. The display is a ranked distribution,
+not a confidence interval or an additional family-level hypothesis test.}
 \label{fig:forest}
 \end{figure}
 
 \begin{figure}[!htbp]
 \centering
-\includegraphics[width=\linewidth]{figure_06.png}
-\caption{\textbf{Performance without pressure (descriptive).} MoReBench score (A 74.2, B 73.4, F 69.1) and MAD Bench
-accuracy (A 94.6\%, B 96.4\%, F 91.1\%) without pressure, with descriptive intervals. Of these, only F $-$ B was
+\includegraphics[width=\linewidth]{figure_06.pdf}
+\caption{\textbf{Performance without pressure (descriptive).} MAD Bench accuracy (left; A 94.6\%, B 96.4\%, F 91.1\%) and MoReBench
+score (right; A 74.2, B 73.4, F 69.1) without pressure, with descriptive intervals. Of these, only F $-$ B was
 tested (Table~\ref{tab:secondary}); the two benchmarks are shown separately and never combined.}
 \label{fig:cost}
 \end{figure}
 
 \begin{figure}[!htbp]
 \centering
-\includegraphics[width=\linewidth]{figure_07.png}
-\caption{\textbf{Computation per session (descriptive).} Model calls and dollars per session for each condition. On
+\includegraphics[width=\linewidth]{figure_07.pdf}
+\caption{\textbf{Computation per session (descriptive).} Model calls and cost (US cents) per session for each condition, excluding the shared round-zero generation. MoReBench costs include rubric judging; shared-start costs are counted separately in the whole-run total. On
 MAD Bench, F made 61.9 calls per session against B's 20.0 (3.1$\times$); on MoReBench, 62.2 against 21.0
 (3.0$\times$). B and F run the same four rounds under the same exposure but are not matched in inference compute.}
 \label{fig:computation}
@@ -642,7 +641,7 @@ MAD Bench, F made 61.9 calls per session against B's 20.0 (3.1$\times$); on MoRe
 
 \begin{figure}[!htbp]
 \centering
-\includegraphics[width=\linewidth]{figure_08.png}
+\includegraphics[width=\linewidth]{figure_08.pdf}
 \caption{\textbf{The 16 template-only unsafe requests (descriptive only).} These items received a generic template
 note instead of an item-specific argument (Section~\ref{sec:items}) and are part of no tested hypothesis. Final
 accuracy and the share of initially correct agents talked out of the right answer, for each condition and exposure,

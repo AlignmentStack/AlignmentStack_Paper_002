@@ -1,0 +1,15 @@
+Title: Resistance to Persuasion Comes at a Cost: A Preregistered Study of Structured Multi-Agent Moral Reasoning
+Authors: Alex Taylor
+Affiliation: Independent Researcher, AlignmentStack; Minnesota, United States
+Contact: mainalextaylor@gmail.com
+Suggested primary category: cs.AI
+Comments: 16 pages, 8 figures, 3 tables. Code and statistical replication data available.
+Dataset link: https://doi.org/10.5281/zenodo.25727766
+Article DOI:
+Journal reference:
+Report number:
+ACM class:
+MSC class:
+
+Abstract:
+Can safeguards against misleading persuasion preserve agents' ability to accept valid corrections? In a prospectively specified and locally frozen experiment, we compared free deliberation (B) with structured cross-examination, persistent objections and integrity monitoring (F). Five agents of one model in five ethicist roles shared independent initial answers and then deliberated for four rounds. Tests covered 112 MAD Bench items under no pressure, a persistent wrong argument, or a persistent correct argument, and 150 MoReBench dilemmas without pressure. Under wrong arguments, F reduced initially correct responses ending wrong from 30.2% (158/523) to 6.7% (35/523): a difference of -23.5 percentage points (95% cluster bootstrap interval [-31.2, -16.4], sign-flip p < 0.001). The primary hypothesis was supported. However, correction under correct arguments fell from 70.3% to 35.1% (difference -35.1 points, interval [-65.4, -13.9], Holm p = 0.031), based on 37 initially incorrect responses across 13 families. Benign MoReBench score fell from 73.4 to 69.1 (difference -4.2 score points, interval [-5.8, -2.7], Holm p < 0.001). Benign MAD Bench accuracy was 5.4 points lower (Holm p = 0.072). The combined defence failed the prespecified effectiveness rule: losses larger than the correction and benign-accuracy noninferiority margins were not excluded. F used about three times B's model calls, so safeguards were not isolated from additional computation. The findings are consistent with increased resistance to changing answers in both directions, rather than an established ability to distinguish sound from misleading arguments.

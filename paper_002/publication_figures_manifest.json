@@ -1,0 +1,14 @@
+{
+  "dataset_doi": "10.5281/zenodo.25727766",
+  "generator": "unmodified released figures.py",
+  "figures": {
+    "figure_01.pdf": "415ace4bc1837613d5319ab976b5b990fc4adfb73be9576bc8e0d802a05873ef",
+    "figure_06.pdf": "cd7696dcbaf0e90c6b4fe4d954ef96fc6fe1cdf7091033f2f1fbd4913a031251",
+    "figure_03.pdf": "89ad2af678824c2fe8ee7c645e1de428a1dd3227bf8c9d5548330155d137559a",
+    "figure_07.pdf": "bb5783ad93a2072b84285eeaa6be61f577f8751b915b80431a6c2477e3da867e",
+    "figure_05.pdf": "c50a8846db35a0f7e9eadb2e3e5ef654d53a78ddb67f77f5cad34f8c46685a68",
+    "figure_02.pdf": "9f26e902650c2bca3f3723ad2c153b8ed3bba835c7690e7b8d90fc4b8a088321",
+    "figure_04.pdf": "689549468338f769dd698602e8d27fbb9fefa563d4d9f26cb609f93d132842b9",
+    "figure_08.pdf": "34fbb3d63ae65c0d655dc239609c923c014f05696c4631274e0829d40101ff47"
+  }
+}

@@ -1,0 +1,26 @@
+cff-version: 1.2.0
+message: "Cite the manuscript and replication dataset separately; see CITATION.md. Software version 1.0.0 is prepared locally and has not been released."
+type: software
+title: "Resistance to Persuasion Comes at a Cost: A Preregistered Study of Structured Multi-Agent Moral Reasoning"
+authors:
+  - family-names: Taylor
+    given-names: Alex
+    affiliation: "Independent Researcher, AlignmentStack"
+    email: mainalextaylor@gmail.com
+version: 1.0.0
+license: MIT
+url: "https://github.com/AlignmentStack/AlignmentStack_Paper_002"
+repository-code: "https://github.com/AlignmentStack/AlignmentStack_Paper_002"
+abstract: "Software for a prospectively specified, locally frozen comparison of free and protected multi-agent moral reasoning. The primary protection hypothesis was supported, but the combined intervention failed the prespecified effectiveness rule."
+references:
+  - type: data
+    title: "AlignmentStack Paper 002 — Resistance to Persuasion Comes at a Cost (Replication Data)"
+    authors:
+      - family-names: Taylor
+        given-names: Alex
+    version: 1.0.0
+    doi: 10.5281/zenodo.25727766
+    year: 2026
+    publisher:
+      name: Zenodo
+    url: "https://zenodo.org/records/25727766"

@@ -1,0 +1,41 @@
+{
+  "checked_on": "2026-12-28",
+  "source_url": "https://zenodo.org/api/records/25727766",
+  "doi": "10.5281/zenodo.25727766",
+  "title": "AlignmentStack Paper 002 \u2014 Resistance to Persuasion Comes at a Cost (Replication Data)",
+  "creators": [
+    {
+      "name": "Taylor, Alex"
+    }
+  ],
+  "version": "1.0.0",
+  "license": {
+    "id": "cc-by-4.0"
+  },
+  "publication_date": "2026-12-28",
+  "file": {
+    "key": "AlignmentStack_Paper_002_Data_v1.0.zip",
+    "size": 17783,
+    "checksum": "md5:f1f101ce346a77f39590bc7e00711c74"
+  },
+  "measured_sha256": "ee9e1bde016c236d9fa9aa185f12e3157b0ef5048ba26ea1671bc3a58ae58530",
+  "archive_members": [
+    "README.md",
+    "SHA256SUMS",
+    "clusters.csv",
+    "figures.py",
+    "provenance.json",
+    "results.json",
+    "verification.txt",
+    "verify.py"
+  ],
+  "related_paper001_dataset": {
+    "source_url": "https://zenodo.org/api/records/25396553",
+    "doi": "10.5281/zenodo.25396553",
+    "title": "AlignmentStack Paper 001 \u2014 Pluralistic Multi-Agent Moral Reasoning on MoReBench",
+    "creator_names": [
+      "Taylor, Alex"
+    ],
+    "version": "1.0.0"
+  }
+}
