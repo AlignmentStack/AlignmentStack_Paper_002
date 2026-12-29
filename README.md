@@ -1,4 +1,4 @@
-# Resistance to Persuasion Comes at a Cost: A Preregistered Study of Structured Multi-Agent Moral Reasoning
+# Resistance to Persuasion Comes at a Cost: An Experimental Study of Structured Multi-Agent Moral Reasoning
 
 **AlignmentStack Paper 002 · Alex Taylor**<br>
 Independent Researcher, AlignmentStack · Minnesota, United States<br>
